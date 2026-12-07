@@ -67,4 +67,33 @@ class SnapshotParserTest {
         assertEquals("x", s.sessionId)
         assertEquals("/c", s.cwd)
     }
+
+    @Test
+    fun stringPercentIsNull() =
+        assertNull(SnapshotParser.parse("""{"session_id":"x","context_window":{"used_percentage":"7"}}""", now)!!.contextPercent)
+
+    @Test
+    fun objectWhereNumberExpected() {
+        val s = SnapshotParser.parse(
+            """{"session_id":"x","context_window":{"used_percentage":{"a":1},"context_window_size":{}},"rate_limits":{"five_hour":{"used_percentage":{},"resets_at":[]}}}""",
+            now,
+        )!!
+        assertNull(s.contextPercent)
+        assertNull(s.contextWindowSize)
+        assertNull(s.fiveHour)
+    }
+
+    @Test
+    fun outOfRangeResetsAtDropsWindow() {
+        val s = SnapshotParser.parse(
+            """{"session_id":"x","rate_limits":{"five_hour":{"used_percentage":5,"resets_at":9000000000000000000},"seven_day":{"used_percentage":5,"resets_at":1797138000}}}""",
+            now,
+        )!!
+        assertNull(s.fiveHour)
+        assertNotNull(s.sevenDay)
+    }
+
+    @Test
+    fun roundsDown() =
+        assertEquals(7, SnapshotParser.parse("""{"session_id":"x","context_window":{"used_percentage":7.4}}""", now)!!.contextPercent)
 }

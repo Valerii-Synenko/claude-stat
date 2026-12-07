@@ -55,7 +55,12 @@ object SnapshotParser {
         o ?: return null
         val pct = o.percent("used_percentage") ?: return null
         val resets = o.long("resets_at") ?: return null
-        return LimitWindow(pct, Instant.ofEpochSecond(resets))
+        val at = try {
+            Instant.ofEpochSecond(resets)
+        } catch (_: java.time.DateTimeException) {
+            return null
+        }
+        return LimitWindow(pct, at)
     }
 
     private fun JsonElement?.prim() = this?.takeIf { it.isJsonPrimitive }?.asJsonPrimitive
