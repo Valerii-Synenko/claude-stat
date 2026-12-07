@@ -194,6 +194,27 @@ exit 0
 - [ ] **Step 4: Run** — Expected: PASS.
 - [ ] **Step 5: Commit** `feat: statusLine bridge script`.
 
+### Task 6b: `bridge.ps1` (Windows)
+
+Added by Task 2 finding: on native Windows Claude Code runs `statusLine.command` via Git Bash if installed, otherwise PowerShell (https://code.claude.com/docs/en/statusline#windows-configuration), so a POSIX-only bridge is not enough.
+
+**Files:**
+- Create: `src/main/resources/bridge/bridge.ps1`
+- Test: `src/test/kotlin/io/github/valeriisynenko/claudestat/bridge/BridgePs1ScriptTest.kt` (runs `powershell -NoProfile -ExecutionPolicy Bypass -File <script>`; `Assume` Windows OS, runs on the Windows CI runner)
+
+**Interfaces:**
+- Produces: same layout contract as Task 6 — script at `<data>/bridge/bridge.ps1`, derives `<data>` from `$PSScriptRoot`; reads `<data>/original-command.txt`.
+
+Behaviour identical to `bridge.sh`: read all stdin (UTF-8, byte-exact); extract `session_id` by regex `[A-Za-z0-9_-]+` only; write `sessions/<id>.json.tmp` then atomic rename; run the original command with the same stdin and print its stdout; always exit 0. The original command is run with the shell Claude Code would have used: `bash -c` if Git Bash is found (`bash.exe` on PATH / `CLAUDE_CODE_GIT_BASH_PATH`), otherwise `powershell -NoProfile -Command`.
+
+- [ ] **Step 1: Write tests** mirroring Task 6 (same cases, incl. Cyrillic `session_name` byte-exactness, `../evil` session id, unwritable sessions dir, original `exit 3` → exit 0), plus a case where the data dir path contains a space.
+- [ ] **Step 2: Run** `./gradlew test --tests '*BridgePs1ScriptTest'` on the Windows runner — Expected: FAIL.
+- [ ] **Step 3: Add the script.**
+- [ ] **Step 4: Run** — Expected: PASS.
+- [ ] **Step 5: Commit** `feat: Windows statusLine bridge script`.
+
+**Change for Task 7:** `bridgeCommand` emits `sh "<abs path>/bridge.sh"` on macOS/Linux and, on Windows, `powershell -NoProfile -ExecutionPolicy Bypass -File "<abs path with forward slashes>/bridge.ps1"`. Installer copies `bridge.ps1` on Windows. Add tests for the Windows form with a path containing a space (`C:/Users/John Doe/.claude/claude-stat/bridge/bridge.ps1`).
+
 ### Task 7: Connect / disconnect (settings.json patcher + installer)
 
 **Files:**
