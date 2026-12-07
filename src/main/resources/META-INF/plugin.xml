@@ -3,9 +3,6 @@
     <id>io.github.valeriisynenko.claudestat</id>
     <name>Context &amp; Limits for Claude Code</name>
     <vendor>Valerii Synenko</vendor>
-    <description><![CDATA[
-        <p>Shows Claude Code context window usage and subscription limits in the IDE status bar.</p>
-    ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
 
