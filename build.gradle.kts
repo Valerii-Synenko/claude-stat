@@ -15,3 +15,17 @@ dependencies {
         testFramework(TestFrameworkType.Platform)
     }
 }
+
+intellijPlatform {
+    pluginConfiguration {
+        ideaVersion {
+            sinceBuild = "252" // verified: Plugin Verifier compatible with 252, 253, 261, 262, 263
+            // untilBuild intentionally not set
+        }
+    }
+    pluginVerification {
+        ides {
+            recommended()
+        }
+    }
+}
