@@ -205,15 +205,18 @@ Added by Task 2 finding: on native Windows Claude Code runs `statusLine.command`
 **Interfaces:**
 - Produces: same layout contract as Task 6 — script at `<data>/bridge/bridge.ps1`, derives `<data>` from `$PSScriptRoot`; reads `<data>/original-command.txt`.
 
-Behaviour identical to `bridge.sh`: read all stdin (UTF-8, byte-exact); extract `session_id` by regex `[A-Za-z0-9_-]+` only; write `sessions/<id>.json.tmp` then atomic rename; run the original command with the same stdin and print its stdout; always exit 0. The original command is run with the shell Claude Code would have used: `bash -c` if Git Bash is found (`bash.exe` on PATH / `CLAUDE_CODE_GIT_BASH_PATH`), otherwise `powershell -NoProfile -Command`.
+Behaviour identical to `bridge.sh`: read all stdin (UTF-8, byte-exact); extract `session_id` by regex `[A-Za-z0-9_-]+` only; write `sessions/<id>.json.tmp` then atomic rename; run the original command with the same stdin and print its stdout; always exit 0. The original command is run with the shell Claude Code would have used: `bash -c` if Git Bash is found, otherwise `powershell -NoProfile -Command`.
+Git Bash resolution order (never plain `bash.exe` from PATH, which may be the WSL launcher): (1) `CLAUDE_CODE_GIT_BASH_PATH`; (2) `bin\bash.exe` derived from `git.exe` on PATH; (3) default `Program Files\Git` locations (`bin\bash.exe`). Any candidate under `System32` or `WindowsApps` is rejected. Nothing found, or detection ambiguous/failing → PowerShell (matches Claude Code's documented behaviour: PowerShell when Git Bash is absent). Any failure to start or run the original is swallowed: exit code 0, any output already produced is still printed.
+Encoding: Windows PowerShell 5.1 defaults to the OEM/ANSI code page, so read stdin as raw bytes (or set `[Console]::InputEncoding`/`OutputEncoding` to UTF-8 without BOM) so Cyrillic `session_name` is byte-exact in both the saved session file and the forwarded stdin.
 
-- [ ] **Step 1: Write tests** mirroring Task 6 (same cases, incl. Cyrillic `session_name` byte-exactness, `../evil` session id, unwritable sessions dir, original `exit 3` → exit 0), plus a case where the data dir path contains a space.
+- [ ] **Step 1: Write tests** mirroring Task 6 (same cases, incl. Cyrillic `session_name` byte-exactness, `../evil` session id, unwritable sessions dir, original `exit 3` → exit 0), plus: a space in the data dir path; a fake `System32\\bash.exe` / `WindowsApps` candidate is rejected (falls back to PowerShell, never runs WSL); `CLAUDE_CODE_GIT_BASH_PATH` takes precedence; failure to launch the original → exit 0.
+- [ ] **Step 1b: Benchmark** on the Windows CI runner: measure bridge overhead (bridge.ps1 with empty original vs. a no-op `powershell -NoProfile -Command exit`) over 10 runs each; median overhead must be < 300 ms. PowerShell startup cost is accepted (no reliable lighter cross-shell path); the test fails if the budget is exceeded.
 - [ ] **Step 2: Run** `./gradlew test --tests '*BridgePs1ScriptTest'` on the Windows runner — Expected: FAIL.
 - [ ] **Step 3: Add the script.**
 - [ ] **Step 4: Run** — Expected: PASS.
 - [ ] **Step 5: Commit** `feat: Windows statusLine bridge script`.
 
-**Change for Task 7:** `bridgeCommand` emits `sh "<abs path>/bridge.sh"` on macOS/Linux and, on Windows, `powershell -NoProfile -ExecutionPolicy Bypass -File "<abs path with forward slashes>/bridge.ps1"`. Installer copies `bridge.ps1` on Windows. Add tests for the Windows form with a path containing a space (`C:/Users/John Doe/.claude/claude-stat/bridge/bridge.ps1`).
+**Change for Task 7:** `bridgeCommand` emits `sh "<abs path>/bridge.sh"` on macOS/Linux and, on Windows, `powershell -NoProfile -ExecutionPolicy Bypass -File "<abs path with forward slashes>/bridge.ps1"`. Installer copies `bridge.ps1` on Windows. Add tests for the Windows form with a path containing a space (`C:/Users/John Doe/.claude/claude-stat/bridge/bridge.ps1`), and a Windows-runner test that runs the generated command through both Git Bash (`bash -c "<command>"`) and PowerShell, asserting the session file appears in both.
 
 ### Task 7: Connect / disconnect (settings.json patcher + installer)
 
@@ -223,7 +226,7 @@ Behaviour identical to `bridge.sh`: read all stdin (UTF-8, byte-exact); extract 
 - Test: `src/test/kotlin/io/github/valeriisynenko/claudestat/bridge/{SettingsJsonPatcherTest,BridgeInstallerTest}.kt`
 
 **Interfaces:**
-- Consumes: `ClaudePaths` (Task 5), `bridge/bridge.sh` resource (Task 6).
+- Consumes: `ClaudePaths` (Task 5), `bridge/bridge.sh` resource (Task 6), `bridge/bridge.ps1` resource (Task 6b).
 - Produces:
   ```kotlin
   enum class BridgeStatus { NOT_CONNECTED, CONNECTED, REPLACED_EXTERNALLY }
