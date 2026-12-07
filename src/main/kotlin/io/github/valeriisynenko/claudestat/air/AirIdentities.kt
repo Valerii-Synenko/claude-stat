@@ -1,0 +1,46 @@
+package io.github.valeriisynenko.claudestat.air
+
+import com.google.gson.JsonParser
+import com.intellij.openapi.application.PathManager
+import com.intellij.openapi.diagnostic.logger
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicBoolean
+
+/** Maps an Air `local:<uuid>` session id to the Claude session id via Air's identity registry files. */
+object AirIdentities {
+    private val warned = AtomicBoolean(false)
+
+    fun lookup(localSessionId: String, configDir: Path = PathManager.getConfigDir()): String? {
+        try {
+            val root = configDir.resolve("air").resolve("session-identities")
+            if (!Files.isDirectory(root)) return null
+            Files.newDirectoryStream(root).use { dirs ->
+                for (dir in dirs) {
+                    val file = dir.resolve("session-identities.json")
+                    val found = try {
+                        if (Files.isRegularFile(file)) fromFile(file, localSessionId) else null
+                    } catch (e: Exception) {
+                        if (warned.compareAndSet(false, true)) logger<AirIdentities>().debug("Unreadable $file", e)
+                        null
+                    }
+                    if (found != null) return found
+                }
+            }
+        } catch (e: Exception) {
+            if (warned.compareAndSet(false, true)) logger<AirIdentities>().debug("Air identities lookup failed", e)
+        }
+        return null
+    }
+
+    private fun fromFile(file: Path, localSessionId: String): String? {
+        val regs = JsonParser.parseString(Files.readString(file)).asJsonObject.getAsJsonArray("registrations") ?: return null
+        for (r in regs) {
+            val o = r.asJsonObject
+            if (o.get("localSessionId")?.asString != localSessionId) continue
+            val sid = o.getAsJsonObject("currentAgentIdentity")?.get("sessionId")?.asString
+            if (!sid.isNullOrEmpty()) return sid
+        }
+        return null
+    }
+}
