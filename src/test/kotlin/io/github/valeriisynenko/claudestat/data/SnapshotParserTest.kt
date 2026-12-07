@@ -1,0 +1,70 @@
+package io.github.valeriisynenko.claudestat.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+import java.time.Instant
+
+class SnapshotParserTest {
+    private val now = Instant.ofEpochSecond(1_700_000_000)
+
+    private fun load(name: String): String =
+        javaClass.getResourceAsStream("/statusline/$name")!!.bufferedReader(Charsets.UTF_8).use { it.readText() }
+
+    private fun parse(name: String) = SnapshotParser.parse(load(name), now)
+
+    @Test
+    fun full() {
+        val s = parse("full.json")!!
+        assertEquals("516256cc-96b2-437c-ab89-b61e16dd1901", s.sessionId)
+        assertEquals("JetBrains-плагін статус-бару Claude", s.sessionName)
+        assertEquals("/Users/test/IdeaProjects/claude-stat", s.projectDir)
+        assertEquals("/Users/test/IdeaProjects/claude-stat", s.cwd)
+        assertEquals("Opus 5.5", s.modelName)
+        assertEquals(7, s.contextPercent)
+        assertEquals(1_000_000L, s.contextWindowSize)
+        assertEquals(73423L, s.contextTokens)
+        assertEquals(LimitWindow(7, Instant.ofEpochSecond(1796686800)), s.fiveHour)
+        assertEquals(LimitWindow(7, Instant.ofEpochSecond(1797138000)), s.sevenDay)
+        assertEquals(now, s.updatedAt)
+    }
+
+    @Test
+    fun startNull() {
+        val s = parse("start-null.json")!!
+        assertNull(s.contextPercent)
+        assertNull(s.contextTokens)
+        assertNull(s.fiveHour)
+        assertNull(s.sevenDay)
+    }
+
+    @Test
+    fun floatRoundsHalfUp() = assertEquals(8, parse("float.json")!!.contextPercent)
+
+    @Test
+    fun oneWindow() {
+        val s = parse("one-window.json")!!
+        assertNull(s.fiveHour)
+        assertNotNull(s.sevenDay)
+    }
+
+    @Test
+    fun broken() = assertNull(parse("broken.json"))
+
+    @Test
+    fun missingSessionId() = assertNull(SnapshotParser.parse("""{"cwd":"/x"}""", now))
+
+    @Test
+    fun nonObjectAndEmpty() {
+        assertNull(SnapshotParser.parse("[1,2]", now))
+        assertNull(SnapshotParser.parse("", now))
+    }
+
+    @Test
+    fun unknownFieldsIgnored() {
+        val s = SnapshotParser.parse("""{"session_id":"x","future":{"a":[1,2]},"cwd":"/c"}""", now)!!
+        assertEquals("x", s.sessionId)
+        assertEquals("/c", s.cwd)
+    }
+}
