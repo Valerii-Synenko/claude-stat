@@ -13,6 +13,13 @@
 
     <extensions defaultExtensionNs="com.intellij">
         <applicationService serviceImplementation="io.github.valeriisynenko.claudestat.data.SessionStore"/>
+        <applicationService serviceImplementation="io.github.valeriisynenko.claudestat.settings.ClaudeStatSettings"/>
+        <postStartupActivity implementation="io.github.valeriisynenko.claudestat.bridge.OnboardingActivity"/>
         <notificationGroup id="ClaudeStat" displayType="BALLOON"/>
     </extensions>
+
+    <applicationListeners>
+        <listener class="io.github.valeriisynenko.claudestat.bridge.UninstallListener"
+                  topic="com.intellij.ide.plugins.DynamicPluginListener"/>
+    </applicationListeners>
 </idea-plugin>
