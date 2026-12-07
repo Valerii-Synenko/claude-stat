@@ -5,3 +5,6 @@
 .kotlin
 build
 out
+
+# Brainstorm visual companion
+.superpowers/
