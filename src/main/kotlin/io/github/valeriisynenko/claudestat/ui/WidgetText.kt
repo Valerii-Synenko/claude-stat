@@ -130,7 +130,9 @@ object WidgetText {
             lines += esc(message("tooltip.limits.none"))
         } else {
             for ((_, labelKey, w) in windows) lines += row(message(labelKey), limitValue(w, now))
-            lines += row(message("tooltip.updated.label"), message("tooltip.updated.value", resetsIn(Duration.between(l.updatedAt, now))))
+            l.updatedAt?.let {
+                lines += row(message("tooltip.updated.label"), message("tooltip.updated.value", resetsIn(Duration.between(it, now))))
+            }
         }
         return LimitsView(parts, stale, html(lines))
     }

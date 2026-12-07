@@ -29,6 +29,13 @@ class AirSessionResolverTest {
         assertEquals("sid-1", AirSessionResolver.resolve(tab, setOf("sid-1"), none))
     }
 
+    @Test fun lookupSkippedWhenOwnIdKnown() {
+        var calls = 0
+        val tab = FakeTab("sid-1", "local:a")
+        assertEquals("sid-1", AirSessionResolver.resolve(tab, setOf("sid-1"), { calls++; "other" }))
+        assertEquals(0, calls)
+    }
+
     @Test fun draftIdFallsBackToIdentitiesLookup() {
         val tab = FakeTab("draft", "local:a")
         val r = AirSessionResolver.resolve(tab, setOf("real"), { if (it == "local:a") "real" else null })

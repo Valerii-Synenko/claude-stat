@@ -21,10 +21,10 @@ object SessionSelector {
         }
     }
 
-    private fun under(raw: String?, root: Path): Boolean {
+    private fun under(raw: String?, canonicalRoot: Path): Boolean {
         if (raw.isNullOrBlank()) return false
         return try {
-            canonical(Paths.get(raw)).startsWith(canonical(root))
+            canonical(Paths.get(raw)).startsWith(canonicalRoot)
         } catch (e: InvalidPathException) {
             false
         } catch (e: IOException) {
@@ -34,11 +34,23 @@ object SessionSelector {
         }
     }
 
-    fun belongsTo(s: SessionSnapshot, projectRoot: Path): Boolean =
-        under(s.projectDir, projectRoot) || under(s.cwd, projectRoot)
+    fun belongsTo(s: SessionSnapshot, projectRoot: Path): Boolean = inProject(projectRoot)(s)
 
-    fun select(all: Collection<SessionSnapshot>, projectRoot: Path, preferredSessionId: String?): SessionSnapshot? {
-        val mine = all.filter { belongsTo(it, projectRoot) }
+    /** Ownership predicate with the project root canonicalised once; use it to filter many snapshots. */
+    fun inProject(projectRoot: Path): (SessionSnapshot) -> Boolean {
+        val root = try {
+            canonical(projectRoot)
+        } catch (e: InvalidPathException) {
+            return { false }
+        }
+        return { s -> under(s.projectDir, root) || under(s.cwd, root) }
+    }
+
+    fun select(all: Collection<SessionSnapshot>, projectRoot: Path, preferredSessionId: String?): SessionSnapshot? =
+        selectAmong(all.filter(inProject(projectRoot)), preferredSessionId)
+
+    /** [mine] must already be filtered to the project's sessions. */
+    fun selectAmong(mine: Collection<SessionSnapshot>, preferredSessionId: String?): SessionSnapshot? {
         if (preferredSessionId != null) {
             mine.firstOrNull { it.sessionId == preferredSessionId }?.let { return it }
         }
@@ -51,7 +63,10 @@ object SessionSelector {
         current: SessionSnapshot?,
         warn: Int,
         now: Instant,
-    ): List<SessionSnapshot> = othersInProject(all, projectRoot, current).filter {
+    ): List<SessionSnapshot> = overThreshold(othersInProject(all, projectRoot, current), warn, now)
+
+    /** Of already-selected [others], those updated within [OTHER_SESSION_WINDOW] with context >= [warn]. */
+    fun overThreshold(others: Collection<SessionSnapshot>, warn: Int, now: Instant): List<SessionSnapshot> = others.filter {
         Duration.between(it.updatedAt, now) <= OTHER_SESSION_WINDOW && (it.contextPercent ?: -1) >= warn
     }
 
@@ -59,7 +74,10 @@ object SessionSelector {
         all: Collection<SessionSnapshot>,
         projectRoot: Path,
         current: SessionSnapshot?,
-    ): List<SessionSnapshot> = all
-        .filter { it.sessionId != current?.sessionId && belongsTo(it, projectRoot) }
+    ): List<SessionSnapshot> = othersAmong(all.filter(inProject(projectRoot)), current)
+
+    /** [mine] must already be filtered to the project's sessions; newest first, excluding [current]. */
+    fun othersAmong(mine: Collection<SessionSnapshot>, current: SessionSnapshot?): List<SessionSnapshot> = mine
+        .filter { it.sessionId != current?.sessionId }
         .sortedByDescending { it.updatedAt }
 }

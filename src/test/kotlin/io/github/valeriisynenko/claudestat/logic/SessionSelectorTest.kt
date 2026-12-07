@@ -69,4 +69,21 @@ class SessionSelectorTest {
         val cur = snap("cur"); val a = snap("a", at = now.minusSeconds(50)); val b = snap("b", at = now.minusSeconds(5))
         assertEquals(listOf(b, a), SessionSelector.othersInProject(listOf(cur, a, b), root, cur))
     }
+
+    @Test fun prefilteredOverloadsMatchFullVersions() {
+        val all = listOf(
+            snap("a", pct = 80, at = now.minusSeconds(10)),
+            snap("b", pct = 30, at = now.minusSeconds(5)),
+            snap("x", dir = "/proj/b", pct = 99),
+        )
+        val mine = all.filter(SessionSelector.inProject(root))
+        assertEquals(listOf("a", "b"), mine.map { it.sessionId })
+        val cur = SessionSelector.selectAmong(mine, null)
+        assertEquals(SessionSelector.select(all, root, null), cur)
+        assertEquals(SessionSelector.othersInProject(all, root, cur), SessionSelector.othersAmong(mine, cur))
+        assertEquals(
+            SessionSelector.othersOverThreshold(all, root, cur, 70, now),
+            SessionSelector.overThreshold(SessionSelector.othersAmong(mine, cur), 70, now),
+        )
+    }
 }

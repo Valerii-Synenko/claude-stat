@@ -23,26 +23,35 @@ object AirSessionResolver {
 
     internal fun isAirTabClassName(name: String): Boolean = name == AIR_TAB_FILE_CLASS
 
-    fun candidateIds(file: Any, lookup: (String) -> String? = AirIdentities::lookup): List<String> {
-        val out = ArrayList<String>(2)
-        try {
-            (readField(file, "sessionId") as? String)?.takeIf { it.isNotEmpty() }?.let { out += it }
-            val local = localSessionId(file)
-            if (local != null) {
-                val mapped = try {
+    fun candidateIds(file: Any, lookup: (String) -> String? = AirIdentities::lookup): List<String> =
+        candidates(file, lookup).toList()
+
+    /** Lazy: [lookup] runs only if the tab's own `sessionId` was not accepted by the consumer. */
+    private fun candidates(file: Any, lookup: (String) -> String?): Sequence<String> = sequence {
+        val own = try {
+            (readField(file, "sessionId") as? String)?.takeIf { it.isNotEmpty() }
+        } catch (e: Throwable) {
+            if (e is VirtualMachineError) throw e
+            if (warnedField.compareAndSet(false, true)) logger<AirSessionResolver>().debug("Air candidate resolution failed", e)
+            null
+        }
+        if (own != null) yield(own)
+        val mapped = try {
+            localSessionId(file)?.let { local ->
+                try {
                     lookup(local)
                 } catch (e: Throwable) {
                     if (e is VirtualMachineError) throw e
                     if (warnedLookup.compareAndSet(false, true)) logger<AirSessionResolver>().debug("Identity lookup failed", e)
                     null
                 }
-                if (!mapped.isNullOrEmpty()) out += mapped
             }
         } catch (e: Throwable) {
             if (e is VirtualMachineError) throw e
             if (warnedField.compareAndSet(false, true)) logger<AirSessionResolver>().debug("Air candidate resolution failed", e)
+            null
         }
-        return out
+        if (!mapped.isNullOrEmpty()) yield(mapped)
     }
 
     fun resolve(
@@ -51,7 +60,7 @@ object AirSessionResolver {
         lookup: (String) -> String? = AirIdentities::lookup,
     ): String? {
         if (file == null) return null
-        return candidateIds(file, lookup).firstOrNull { it in knownSessionIds }
+        return candidates(file, lookup).firstOrNull { it in knownSessionIds }
     }
 
     private fun localSessionId(file: Any): String? {

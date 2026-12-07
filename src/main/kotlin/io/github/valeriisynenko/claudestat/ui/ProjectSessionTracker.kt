@@ -112,19 +112,15 @@ class ProjectSessionTracker(private val project: Project, private val cs: Corout
         }
         val overridden = root != null && ProjectOverrideDetector.overrides(root)
 
-        // Tab's own sessionId first; the identity registry is only read when that id is unknown.
-        val preferred = if (AirSessionResolver.isAirTab(file)) {
-            AirSessionResolver.resolve(file, snapshots.keys) { null } ?: AirSessionResolver.resolve(file, snapshots.keys)
-        } else {
-            null
-        }
+        // Single resolve; the resolver reads the identity registry only when the tab's own sessionId is unknown.
+        val preferred = if (AirSessionResolver.isAirTab(file)) AirSessionResolver.resolve(file, snapshots.keys) else null
 
-        val current = root?.let { SessionSelector.select(all, it, preferred) }
-        val others = root?.let { r ->
-            SessionSelector.othersInProject(all, r, current)
-                .filter { Duration.between(it.updatedAt, now) <= OTHER_SESSION_WINDOW }
-        } ?: emptyList()
-        val over = root?.let { SessionSelector.othersOverThreshold(others, it, current, ctxT.warn, now) } ?: emptyList()
+        // Ownership check (filesystem canonicalisation) runs once per snapshot per recompute.
+        val mine = root?.let { all.filter(SessionSelector.inProject(it)) } ?: emptyList()
+        val current = SessionSelector.selectAmong(mine, preferred)
+        val others = SessionSelector.othersAmong(mine, current)
+            .filter { Duration.between(it.updatedAt, now) <= OTHER_SESSION_WINDOW }
+        val over = SessionSelector.overThreshold(others, ctxT.warn, now)
 
         _context.value = WidgetText.context(current, others, over, ctxT, now, bridge, overridden)
         _limits.value = WidgetText.limits(LimitsResolver.resolve(all, now), settings.limitThresholds, now)
