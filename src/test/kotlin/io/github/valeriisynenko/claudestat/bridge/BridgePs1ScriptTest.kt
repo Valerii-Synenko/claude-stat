@@ -288,7 +288,7 @@ class BridgePs1ScriptTest {
     @Test
     fun missingDrivePathEntryDoesNotDropOriginal() {
         original("[Console]::Out.Write('still')")
-        val badFirst = listOf("Q:\\nonexistent") + pathDirs()
+        val badFirst = listOf("Q:\\nonexistent") + pathDirs().filter { !File(it, "git.exe").exists() }
         val r = run(payload, extraEnv = mapOf("PATH" to badFirst.joinToString(File.pathSeparator)))
         assertEquals(0, r.exit)
         assertEquals("still", str(r))
