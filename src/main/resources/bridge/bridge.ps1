@@ -3,36 +3,52 @@
 $ErrorActionPreference = 'SilentlyContinue'
 
 function Test-Rejected([string]$p) {
-    return ($p -match '(?i)[\\/](System32|WindowsApps)[\\/]')
+    return ($p -match '(?i)[\\/](System32|SysWOW64|Sysnative|WindowsApps)[\\/]')
+}
+
+function Test-Candidate([string]$c) {
+    try {
+        return ($c -and [System.IO.File]::Exists($c) -and -not (Test-Rejected $c))
+    } catch { return $false }
 }
 
 function Find-GitBash {
-    $cands = New-Object System.Collections.ArrayList
-    if ($env:CLAUDE_CODE_GIT_BASH_PATH) { [void]$cands.Add($env:CLAUDE_CODE_GIT_BASH_PATH) }
-    foreach ($d in ($env:PATH -split [System.IO.Path]::PathSeparator)) {
-        if (-not $d) { continue }
-        if (Test-Path -LiteralPath (Join-Path $d 'git.exe') -PathType Leaf) {
-            if (-not (Test-Rejected ($d + '\'))) {
-                $cur = $d
-                for ($i = 0; $i -lt 3 -and $cur; $i++) {
-                    [void]$cands.Add((Join-Path $cur 'bin\bash.exe'))
-                    $cur = Split-Path -Parent $cur
+    try {
+        $cands = New-Object System.Collections.ArrayList
+        if ($env:CLAUDE_CODE_GIT_BASH_PATH) { [void]$cands.Add($env:CLAUDE_CODE_GIT_BASH_PATH) }
+        foreach ($d in ($env:PATH -split [System.IO.Path]::PathSeparator)) {
+            try {
+                if (-not $d) { continue }
+                $d = $d.Trim('"')
+                if (-not [System.IO.File]::Exists([System.IO.Path]::Combine($d, 'git.exe'))) { continue }
+                if (Test-Rejected ($d + '\')) { break }
+                # <Git>\cmd\git.exe or <Git>\bin\git.exe -> <Git>\bin\bash.exe
+                # <Git>\mingw64\bin\git.exe -> <Git>\bin\bash.exe
+                $parent = [System.IO.Path]::GetDirectoryName($d.TrimEnd('\', '/'))
+                if ($parent) {
+                    [void]$cands.Add([System.IO.Path]::Combine($parent, 'bin', 'bash.exe'))
+                    if ([System.IO.Path]::GetFileName($parent) -match '(?i)^(mingw|clang)') {
+                        $gp = [System.IO.Path]::GetDirectoryName($parent)
+                        if ($gp) { [void]$cands.Add([System.IO.Path]::Combine($gp, 'bin', 'bash.exe')) }
+                    }
                 }
-            }
-            break
+                break
+            } catch { }
         }
-    }
-    foreach ($pf in @($env:ProgramW6432, $env:ProgramFiles, ${env:ProgramFiles(x86)})) {
-        if ($pf) { [void]$cands.Add((Join-Path $pf 'Git\bin\bash.exe')) }
-    }
-    foreach ($c in $cands) {
-        if ((Test-Path -LiteralPath $c -PathType Leaf) -and -not (Test-Rejected $c)) { return $c }
-    }
+        foreach ($pf in @($env:ProgramW6432, $env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+            try {
+                if ($pf) { [void]$cands.Add([System.IO.Path]::Combine($pf, 'Git', 'bin', 'bash.exe')) }
+            } catch { }
+        }
+        foreach ($c in $cands) {
+            if (Test-Candidate $c) { return $c }
+        }
+    } catch { }
     return $null
 }
 
-function Quote-Arg([string]$a) {
-    if ($a.Length -gt 0 -and $a -notmatch '[\s"]') { return $a }
+function Quote-Arg([string]$a, [bool]$always = $false) {
+    if (-not $always -and $a.Length -gt 0 -and $a -notmatch '[\s"]') { return $a }
     $sb = New-Object System.Text.StringBuilder
     [void]$sb.Append('"')
     $bs = 0
@@ -83,7 +99,7 @@ try {
         $dest = Join-Path $sessions ($sid + '.json')
         [System.IO.File]::WriteAllBytes($tmp, $bytes)
         if (Test-Path -LiteralPath $dest -PathType Leaf) {
-            try { [System.IO.File]::Replace($tmp, $dest, $null) }
+            try { [System.IO.File]::Replace($tmp, $dest, [NullString]::Value, $true) }
             catch { Move-Item -LiteralPath $tmp -Destination $dest -Force }
         } else {
             [System.IO.File]::Move($tmp, $dest)
@@ -105,7 +121,7 @@ try {
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         if ($bash) {
             $psi.FileName = $bash
-            $psi.Arguments = '-c ' + (Quote-Arg $cmd)
+            $psi.Arguments = '-c ' + (Quote-Arg $cmd $true)
         } else {
             $prefix = 'try{[Console]::InputEncoding=New-Object System.Text.UTF8Encoding $false;[Console]::OutputEncoding=New-Object System.Text.UTF8Encoding $false}catch{};'
             $psi.FileName = Find-PowerShellExe

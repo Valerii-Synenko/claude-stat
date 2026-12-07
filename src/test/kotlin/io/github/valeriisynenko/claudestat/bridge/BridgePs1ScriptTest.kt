@@ -3,7 +3,6 @@ package io.github.valeriisynenko.claudestat.bridge
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -115,6 +114,7 @@ class BridgePs1ScriptTest {
         val second = payload.replace("\"x\":1", "\"x\":2")
         assertEquals(0, run(second).exit)
         assertEquals(second, Files.readString(data.resolve("sessions/abc-1.json")))
+        assertFalse(Files.exists(data.resolve("sessions/abc-1.json.tmp")))
     }
 
     @Test
@@ -217,7 +217,6 @@ class BridgePs1ScriptTest {
         val r = run(payload, extraEnv = mapOf("CLAUDE_CODE_GIT_BASH_PATH" to fake.toString()))
         assertEquals(0, r.exit)
         assertTrue(str(r).endsWith("powershell.exe", ignoreCase = true))
-        assertNotEquals(fake.toString().lowercase(), str(r).lowercase())
     }
 
     @Test
@@ -284,6 +283,70 @@ class BridgePs1ScriptTest {
         original(whoAmI)
         val r = run(payload, extraEnv = mapOf("ProgramFiles" to pf.toString(), "ProgramW6432" to pf.toString()))
         assertEquals(expected.toString().lowercase(), str(r).lowercase())
+    }
+
+    @Test
+    fun missingDrivePathEntryDoesNotDropOriginal() {
+        original("[Console]::Out.Write('still')")
+        val badFirst = listOf("Q:\\nonexistent") + pathDirs()
+        val r = run(payload, extraEnv = mapOf("PATH" to badFirst.joinToString(File.pathSeparator)))
+        assertEquals(0, r.exit)
+        assertEquals("still", str(r))
+    }
+
+    @Test
+    fun bashDerivedFromGitBinGitExe() {
+        assumeTrue("Windows only", isWindows)
+        val gitRoot = root.resolve("gitroot2")
+        val derived = fakeBash(gitRoot.resolve("bin"))
+        Files.createFile(gitRoot.resolve("bin/git.exe"))
+        original(whoAmI)
+        val basePath = pathDirs().filter { !File(it, "git.exe").exists() }
+        val r = run(payload, extraEnv = mapOf(
+            "PATH" to (listOf(gitRoot.resolve("bin").toString()) + basePath).joinToString(File.pathSeparator)))
+        assertEquals(derived.toString().lowercase(), str(r).lowercase())
+    }
+
+    @Test
+    fun bashDerivedFromMingw64GitExe() {
+        assumeTrue("Windows only", isWindows)
+        val gitRoot = root.resolve("gitroot3")
+        val derived = fakeBash(gitRoot.resolve("bin"))
+        Files.createDirectories(gitRoot.resolve("mingw64/bin"))
+        Files.createFile(gitRoot.resolve("mingw64/bin/git.exe"))
+        original(whoAmI)
+        val basePath = pathDirs().filter { !File(it, "git.exe").exists() }
+        val r = run(payload, extraEnv = mapOf(
+            "PATH" to (listOf(gitRoot.resolve("mingw64/bin").toString()) + basePath).joinToString(File.pathSeparator)))
+        assertEquals(derived.toString().lowercase(), str(r).lowercase())
+    }
+
+    @Test
+    fun gitExeUnderSystem32IsRejected() {
+        assumeTrue("Windows only", isWindows)
+        val base = root.resolve("fake2")
+        fakeBash(base.resolve("bin"))
+        Files.createDirectories(base.resolve("System32"))
+        Files.createFile(base.resolve("System32/git.exe"))
+        original(whoAmI)
+        val basePath = pathDirs().filter { !File(it, "git.exe").exists() }
+        val r = run(payload, extraEnv = mapOf(
+            "PATH" to (listOf(base.resolve("System32").toString()) + basePath).joinToString(File.pathSeparator)))
+        assertTrue(str(r).endsWith("powershell.exe", ignoreCase = true))
+    }
+
+    @Test
+    fun gitExeUnderWindowsAppsIsRejected() {
+        assumeTrue("Windows only", isWindows)
+        val base = root.resolve("fake3")
+        fakeBash(base.resolve("bin"))
+        Files.createDirectories(base.resolve("WindowsApps"))
+        Files.createFile(base.resolve("WindowsApps/git.exe"))
+        original(whoAmI)
+        val basePath = pathDirs().filter { !File(it, "git.exe").exists() }
+        val r = run(payload, extraEnv = mapOf(
+            "PATH" to (listOf(base.resolve("WindowsApps").toString()) + basePath).joinToString(File.pathSeparator)))
+        assertTrue(str(r).endsWith("powershell.exe", ignoreCase = true))
     }
 
     // ---- Step 1b: overhead budget ----
