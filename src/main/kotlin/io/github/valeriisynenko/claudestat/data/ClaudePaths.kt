@@ -12,6 +12,7 @@ class ClaudePaths(
     val sessionsDir: Path = dataDir.resolve("sessions")
     val bridgeDir: Path = dataDir.resolve("bridge")
     val bridgeScript: Path = bridgeDir.resolve("bridge.sh")
+    val bridgeScriptPs1: Path = bridgeDir.resolve("bridge.ps1")
     val originalStatusLineFile: Path = dataDir.resolve("original-statusline.json")
     val originalCommandFile: Path = dataDir.resolve("original-command.txt")
 }

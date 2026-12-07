@@ -1,0 +1,183 @@
+package io.github.valeriisynenko.claudestat.bridge
+
+import com.google.gson.JsonParser
+import io.github.valeriisynenko.claudestat.data.ClaudePaths
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Test
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.concurrent.TimeUnit
+
+class BridgeInstallerTest {
+    private lateinit var home: Path
+    private lateinit var paths: ClaudePaths
+    private lateinit var installer: BridgeInstaller
+    private val orig = """{"statusLine":{"type":"command","command":"ccstatusline","padding":0},"model":"opus"}"""
+
+    private val hostWindows = System.getProperty("os.name").lowercase().contains("win")
+
+    @Before
+    fun setUp() {
+        home = Files.createTempDirectory("installer test ")
+        paths = ClaudePaths(emptyMap(), home)
+        installer = BridgeInstaller(paths, isWindows = false)
+    }
+
+    private fun writeSettings(s: String) {
+        Files.createDirectories(paths.claudeDir)
+        Files.writeString(paths.settingsFile, s)
+    }
+
+    private fun json(s: String) = JsonParser.parseString(s)
+    private fun settings() = json(Files.readString(paths.settingsFile)).asJsonObject
+    private val ourCmd get() = bridgeCommand(paths.bridgeScript, isWindows = false)
+
+    @Test
+    fun connectWithNoSettingsCreatesFile() {
+        installer.connect()
+        val sl = settings().getAsJsonObject("statusLine")
+        assertEquals(ourCmd, sl.get("command").asString)
+        assertEquals("command", sl.get("type").asString)
+        assertFalse(Files.exists(paths.originalStatusLineFile))
+        assertFalse(Files.exists(paths.originalCommandFile))
+        assertFalse(Files.exists(paths.settingsFile.resolveSibling("settings.json.claude-stat.bak")))
+        assertTrue(Files.exists(paths.bridgeScript))
+        assertEquals(BridgeStatus.CONNECTED, installer.status())
+    }
+
+    @Test
+    fun connectPreservesOriginal() {
+        writeSettings(orig)
+        installer.connect()
+        val bak = paths.settingsFile.resolveSibling("settings.json.claude-stat.bak")
+        assertEquals(orig, Files.readString(bak))
+        assertEquals("ccstatusline", Files.readString(paths.originalCommandFile))
+        val s = settings()
+        val sl = s.getAsJsonObject("statusLine")
+        assertEquals(ourCmd, sl.get("command").asString)
+        assertEquals(0, sl.get("padding").asInt)
+        assertEquals("opus", s.get("model").asString)
+        assertEquals(json("""{"type":"command","command":"ccstatusline","padding":0}"""), json(Files.readString(paths.originalStatusLineFile)))
+        assertFalse(Files.exists(paths.settingsFile.resolveSibling("settings.json.tmp")))
+    }
+
+    @Test
+    fun connectTwiceKeepsOriginalAndBackup() {
+        writeSettings(orig)
+        installer.connect()
+        installer.connect()
+        assertEquals("ccstatusline", Files.readString(paths.originalCommandFile))
+        assertEquals(orig, Files.readString(paths.settingsFile.resolveSibling("settings.json.claude-stat.bak")))
+        assertEquals(BridgeStatus.CONNECTED, installer.status())
+    }
+
+    @Test
+    fun disconnectRestoresOriginal() {
+        writeSettings(orig)
+        installer.connect()
+        installer.disconnect()
+        assertEquals(json(orig), json(Files.readString(paths.settingsFile)))
+        assertFalse(Files.exists(paths.originalStatusLineFile))
+        assertFalse(Files.exists(paths.originalCommandFile))
+        assertEquals(BridgeStatus.NOT_CONNECTED, installer.status())
+    }
+
+    @Test
+    fun disconnectRemovesKeyWhenNoOriginal() {
+        writeSettings("""{"model":"opus"}""")
+        installer.connect()
+        installer.disconnect()
+        assertEquals(json("""{"model":"opus"}"""), json(Files.readString(paths.settingsFile)))
+    }
+
+    @Test
+    fun disconnectWithoutSettingsIsNoop() {
+        installer.disconnect()
+        assertFalse(Files.exists(paths.settingsFile))
+    }
+
+    @Test
+    fun statusTransitions() {
+        assertEquals(BridgeStatus.NOT_CONNECTED, installer.status())
+        writeSettings(orig)
+        assertEquals(BridgeStatus.NOT_CONNECTED, installer.status())
+        installer.connect()
+        assertEquals(BridgeStatus.CONNECTED, installer.status())
+        writeSettings("""{"statusLine":{"type":"command","command":"other"}}""")
+        assertEquals(BridgeStatus.REPLACED_EXTERNALLY, installer.status())
+    }
+
+    @Test
+    fun disconnectAfterExternalReplaceLeavesUsersChoice() {
+        writeSettings(orig)
+        installer.connect()
+        val other = """{"statusLine":{"type":"command","command":"other"}}"""
+        writeSettings(other)
+        installer.disconnect()
+        assertEquals(json(other), json(Files.readString(paths.settingsFile)))
+        assertFalse(Files.exists(paths.originalStatusLineFile))
+    }
+
+    @Test
+    fun invalidSettingsThrowsAndLeavesFileUnchanged() {
+        writeSettings("{broken")
+        try {
+            installer.connect()
+            throw AssertionError("expected InvalidSettings")
+        } catch (e: SettingsJsonPatcher.InvalidSettings) {
+        }
+        assertEquals("{broken", Files.readString(paths.settingsFile))
+        assertFalse(Files.exists(paths.originalStatusLineFile))
+        assertFalse(Files.exists(paths.settingsFile.resolveSibling("settings.json.claude-stat.bak")))
+    }
+
+    @Test
+    fun statusLineWithoutStringCommandStoresObjectAndEmptyCommand() {
+        writeSettings("""{"statusLine":{"type":"static","text":"hi"}}""")
+        installer.connect()
+        assertEquals("", Files.readString(paths.originalCommandFile))
+        installer.disconnect()
+        assertEquals(json("""{"statusLine":{"type":"static","text":"hi"}}"""), json(Files.readString(paths.settingsFile)))
+    }
+
+    @Test
+    fun endToEndThroughShWithSpaceInHome() {
+        assumeTrue("sh not available", Files.isExecutable(Path.of("/bin/sh")))
+        assumeTrue("POSIX only", !hostWindows)
+        writeSettings(orig)
+        installer.connect()
+        val cmd = settings().getAsJsonObject("statusLine").get("command").asString
+        val p = ProcessBuilder("sh", "-c", cmd).start()
+        p.outputStream.use { it.write("""{"session_id":"e2e-1","x":1}""".toByteArray()) }
+        p.inputStream.readBytes()
+        assertTrue(p.waitFor(20, TimeUnit.SECONDS))
+        assertEquals("""{"session_id":"e2e-1","x":1}""", Files.readString(paths.sessionsDir.resolve("e2e-1.json")))
+    }
+
+    private fun runWindowsE2e(exe: List<String>) {
+        val inst = BridgeInstaller(paths, isWindows = true)
+        inst.connect()
+        val cmd = settings().getAsJsonObject("statusLine").get("command").asString
+        val p = ProcessBuilder(exe + cmd).start()
+        p.outputStream.use { it.write("""{"session_id":"win-1","x":1}""".toByteArray()) }
+        p.inputStream.readBytes()
+        assertTrue(p.waitFor(60, TimeUnit.SECONDS))
+        assertTrue(Files.exists(paths.sessionsDir.resolve("win-1.json")))
+    }
+
+    @Test
+    fun windowsEndToEndViaGitBash() {
+        assumeTrue("Windows only", hostWindows)
+        runWindowsE2e(listOf("bash", "-c"))
+    }
+
+    @Test
+    fun windowsEndToEndViaPowerShell() {
+        assumeTrue("Windows only", hostWindows)
+        runWindowsE2e(listOf("powershell", "-NoProfile", "-Command"))
+    }
+}
