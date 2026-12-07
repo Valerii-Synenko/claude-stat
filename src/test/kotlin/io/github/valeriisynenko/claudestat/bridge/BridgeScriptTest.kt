@@ -35,16 +35,25 @@ class BridgeScriptTest {
         Files.write(data.resolve("original-command.txt"), cmd.toByteArray(Charsets.UTF_8))
     }
 
-    private fun run(stdin: String): Result {
-        val p = ProcessBuilder("sh", script.toString()).redirectErrorStream(false).start()
-        p.outputStream.use { it.write(stdin.toByteArray(Charsets.UTF_8)) }
-        val out = p.inputStream.readBytes()
+    private fun run(stdin: String, env: Map<String, String> = emptyMap()): Result {
+        val pb = ProcessBuilder("sh", script.toString()).redirectErrorStream(false)
+        pb.environment().remove("CLAUDE_STAT_BRIDGE")
+        pb.environment().putAll(env)
+        val p = pb.start()
+        val reader = java.util.concurrent.CompletableFuture.supplyAsync { p.inputStream.readBytes() }
+        try {
+            p.outputStream.use { it.write(stdin.toByteArray(Charsets.UTF_8)) }
+        } catch (_: java.io.IOException) {
+        }
         if (!p.waitFor(10, TimeUnit.SECONDS)) {
+            p.descendants().forEach { it.destroyForcibly() }
             p.destroyForcibly()
             throw AssertionError("bridge timed out")
         }
-        return Result(p.exitValue(), out)
+        return Result(p.exitValue(), reader.get(10, TimeUnit.SECONDS))
     }
+
+    private fun shQuote(s: String) = "'" + s.replace("'", "'\\''") + "'"
 
     private val payload = """{"session_id":"abc-1","session_name":"Привет мир","x":1}"""
 
@@ -115,5 +124,36 @@ class BridgeScriptTest {
         } finally {
             Files.setPosixFilePermissions(sessions, PosixFilePermissions.fromString("rwx------"))
         }
+    }
+
+    // ---- Recursion guard ----
+
+    @Test
+    fun originalThatRunsTheBridgeAgainDoesNotRecurse() {
+        // Depth-bounded so that a missing guard fails the assertion instead of fork-looping.
+        original("d=\$((\${DEPTH:-0}+1)); export DEPTH=\$d; if [ \$d -lt 5 ]; then sh ${shQuote(script.toString())}; fi; printf 'L%s;' \$d")
+        val r = run(payload)
+        assertEquals(0, r.exit)
+        assertEquals("L1;", String(r.out, Charsets.UTF_8))
+    }
+
+    @Test
+    fun originalInvokingBridgeTerminatesPromptly() {
+        original("sh ${shQuote(script.toString())}")
+        val t0 = System.nanoTime()
+        val r = run(payload)
+        assertEquals(0, r.exit)
+        assertEquals(0, r.out.size)
+        assertTrue((System.nanoTime() - t0) / 1_000_000 < 5_000)
+        assertEquals(payload, Files.readString(data.resolve("sessions/abc-1.json")))
+    }
+
+    @Test
+    fun nestedInvocationWritesNothingAndRunsNothing() {
+        original("printf ran")
+        val r = run(payload, env = mapOf("CLAUDE_STAT_BRIDGE" to "1"))
+        assertEquals(0, r.exit)
+        assertEquals(0, r.out.size)
+        assertFalse(Files.exists(data.resolve("sessions")))
     }
 }

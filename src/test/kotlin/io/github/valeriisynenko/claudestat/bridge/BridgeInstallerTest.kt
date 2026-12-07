@@ -326,12 +326,12 @@ class BridgeInstallerTest {
     @Test
     fun windowsEndToEndViaGitBash() {
         assumeTrue("Windows only", hostWindows)
-        runWindowsE2e(listOf("bash", "-c"))
+        runWindowsE2e(listOf(CiGate.require("Git Bash", CiGate.gitBash()), "-c"))
     }
 
     @Test
     fun windowsEndToEndViaPowerShell() {
         assumeTrue("Windows only", hostWindows)
-        runWindowsE2e(listOf("powershell", "-NoProfile", "-Command"))
+        runWindowsE2e(listOf(CiGate.require("PowerShell", CiGate.powerShell()), "-NoProfile", "-Command"))
     }
 }

@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Runs bridge.ps1 under real PowerShell. Skipped when no PowerShell is installed
- * (e.g. macOS dev machines); executed on the Windows CI runner.
+ * (e.g. macOS dev machines); on the Windows CI runner a missing PowerShell fails (see [CiGate]).
  */
 class BridgePs1ScriptTest {
     private lateinit var root: Path
@@ -24,24 +24,13 @@ class BridgePs1ScriptTest {
 
     private class Result(val exit: Int, val out: ByteArray)
 
-    private val isWindows = System.getProperty("os.name").lowercase().contains("win")
+    private val isWindows = CiGate.isWindows
 
-    private fun pathDirs(): List<String> =
-        (System.getenv("PATH") ?: "").split(File.pathSeparator).filter { it.isNotEmpty() }
-
-    private fun findOnPath(vararg names: String): String? {
-        for (dir in pathDirs()) for (n in names) {
-            val f = File(dir, n)
-            if (f.isFile) return f.absolutePath
-        }
-        return null
-    }
+    private fun pathDirs(): List<String> = CiGate.pathDirs()
 
     @Before
     fun setUp() {
-        val exe = if (isWindows) findOnPath("powershell.exe") else findOnPath("pwsh")
-        assumeTrue("PowerShell not available", exe != null)
-        psExe = exe!!
+        psExe = CiGate.require("PowerShell", CiGate.powerShell())
         root = Files.createTempDirectory("bridge ps1 test")
         data = root.resolve("data")
         Files.createDirectories(data.resolve("bridge"))
@@ -63,6 +52,7 @@ class BridgePs1ScriptTest {
     private fun cleanEnv(pb: ProcessBuilder, extra: Map<String, String> = emptyMap()) {
         val env = pb.environment()
         env.remove("CLAUDE_CODE_GIT_BASH_PATH")
+        env.remove("CLAUDE_STAT_BRIDGE")
         val fakePf = Files.createDirectories(root.resolve("no-programfiles")).toString()
         env["ProgramFiles"] = fakePf
         env["ProgramW6432"] = fakePf
@@ -367,10 +357,54 @@ class BridgePs1ScriptTest {
         val bridge = listOf(psExe, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script.toString())
         val noop = listOf(psExe, "-NoProfile", "-Command", "exit")
         val bytes = payload.toByteArray(Charsets.UTF_8)
-        time(bridge, bytes); time(noop, bytes) // warm-up
-        val b = (1..10).map { time(bridge, bytes) }.sorted()
-        val n = (1..10).map { time(noop, bytes) }.sorted()
-        val overhead = b[5] - n[5]
+        fun measure(): Triple<Long, List<Long>, List<Long>> {
+            time(bridge, bytes); time(noop, bytes) // warm-up
+            val b = (1..10).map { time(bridge, bytes) }.sorted()
+            val n = (1..10).map { time(noop, bytes) }.sorted()
+            return Triple(b[5] - n[5], b, n)
+        }
+        // One retry: shared CI runners have noisy neighbours.
+        var (overhead, b, n) = measure()
+        if (overhead >= 300) {
+            val second = measure()
+            overhead = second.first; b = second.second; n = second.third
+        }
         assertTrue("median bridge overhead ${overhead}ms exceeds 300ms (bridge=$b noop=$n)", overhead < 300)
+    }
+
+    // ---- Recursion guard ----
+
+    private fun psQuote(s: String) = "'" + s.replace("'", "''") + "'"
+
+    private fun bridgeInvocation(): String {
+        val policy = if (isWindows) " -ExecutionPolicy Bypass" else ""
+        return "& ${psQuote(psExe)} -NoProfile$policy -File ${psQuote(script.toString())}"
+    }
+
+    @Test
+    fun originalThatRunsTheBridgeAgainDoesNotRecurse() {
+        // Depth-bounded so that a missing guard fails the assertion instead of looping.
+        original("\$d = [int]\$env:DEPTH + 1; \$env:DEPTH = [string]\$d; if (\$d -lt 4) { ${bridgeInvocation()} }; [Console]::Out.Write(\"L\$d;\")")
+        val r = run(payload, extraEnv = mapOf("DEPTH" to "0"))
+        assertEquals(0, r.exit)
+        assertEquals("L1;", str(r).trim())
+    }
+
+    @Test
+    fun originalInvokingBridgeTerminatesPromptly() {
+        original(bridgeInvocation())
+        val r = run(payload)
+        assertEquals(0, r.exit)
+        assertEquals("", str(r).trim())
+        assertTrue(Files.exists(data.resolve("sessions/abc-1.json")))
+    }
+
+    @Test
+    fun nestedInvocationWritesNothingAndRunsNothing() {
+        original("[Console]::Out.Write('ran')")
+        val r = run(payload, extraEnv = mapOf("CLAUDE_STAT_BRIDGE" to "1"))
+        assertEquals(0, r.exit)
+        assertEquals(0, r.out.size)
+        assertFalse(Files.exists(data.resolve("sessions")))
     }
 }

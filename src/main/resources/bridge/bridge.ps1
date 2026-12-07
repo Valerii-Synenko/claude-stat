@@ -2,6 +2,9 @@
 # Compatible with Windows PowerShell 5.1. Always exits 0.
 $ErrorActionPreference = 'SilentlyContinue'
 
+# Nested call (the original command runs this bridge again): do nothing, never recurse.
+if ($env:CLAUDE_STAT_BRIDGE -eq '1') { exit 0 }
+
 function Test-Rejected([string]$p) {
     return ($p -match '(?i)[\\/](System32|SysWOW64|Sysnative|WindowsApps)[\\/]')
 }
@@ -117,6 +120,8 @@ try {
         }
     }
     if ($cmd.Trim().Length -gt 0) {
+        # Inherited by the original command, so a nested bridge exits immediately.
+        $env:CLAUDE_STAT_BRIDGE = '1'
         $bash = Find-GitBash
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         if ($bash) {
