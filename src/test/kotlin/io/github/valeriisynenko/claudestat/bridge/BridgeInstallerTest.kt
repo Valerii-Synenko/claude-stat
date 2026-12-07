@@ -214,6 +214,104 @@ class BridgeInstallerTest {
         assertFalse(Files.exists(paths.originalStatusLineFile))
     }
 
+    // ---- Self-wrap protection ----
+
+    private fun assertNoOriginalSaved() {
+        assertFalse(Files.exists(paths.originalStatusLineFile))
+        assertFalse(Files.exists(paths.originalCommandFile))
+    }
+
+    @Test
+    fun connectOverHandWrittenTildeBridgeCommandSavesNoOriginal() {
+        writeSettings("""{"statusLine":{"type":"command","command":"sh ~/.claude/claude-stat/bridge/bridge.sh"}}""")
+        installer.connect()
+        assertNoOriginalSaved()
+        assertEquals(ourCmd, settings().getAsJsonObject("statusLine").get("command").asString)
+        assertEquals(BridgeStatus.CONNECTED, installer.status())
+    }
+
+    @Test
+    fun connectOverDoubleQuotedAbsoluteBridgeCommandSavesNoOriginal() {
+        val cmd = "sh \"" + paths.bridgeScript.toAbsolutePath().toString() + "\""
+        writeSettings("""{"statusLine":{"type":"command","command":${com.google.gson.JsonPrimitive(cmd)}}}""")
+        installer.connect()
+        assertNoOriginalSaved()
+        assertEquals(ourCmd, settings().getAsJsonObject("statusLine").get("command").asString)
+    }
+
+    @Test
+    fun connectOverWindowsStyleBridgeCommandSavesNoOriginal() {
+        writeSettings("""{"statusLine":{"type":"command","command":"powershell -File \"C:\\Users\\me\\.claude\\claude-stat\\bridge\\bridge.ps1\""}}""")
+        installer.connect()
+        assertNoOriginalSaved()
+    }
+
+    @Test
+    fun connectOverForeignBridgeFormKeepsEarlierRealOriginal() {
+        writeSettings(orig)
+        installer.connect()
+        writeSettings("""{"statusLine":{"type":"command","command":"bash ~/.claude/claude-stat/bridge/bridge.sh"}}""")
+        assertEquals(BridgeStatus.REPLACED_EXTERNALLY, installer.status())
+        installer.connect()
+        assertEquals("ccstatusline", Files.readString(paths.originalCommandFile))
+        installer.disconnect()
+        assertEquals("ccstatusline", settings().getAsJsonObject("statusLine").get("command").asString)
+    }
+
+    // ---- Stale original ----
+
+    @Test
+    fun reconnectAfterUserRemovedStatusLineDropsStaleOriginal() {
+        writeSettings(orig)
+        installer.connect()
+        writeSettings("""{"model":"opus"}""")
+        installer.connect()
+        assertNoOriginalSaved()
+        installer.disconnect()
+        assertFalse(settings().has("statusLine"))
+        assertEquals("opus", settings().get("model").asString)
+    }
+
+    // ---- Backup permissions ----
+
+    @Test
+    fun backupKeepsSourcePermissions() {
+        assumeTrue("POSIX only", !hostWindows)
+        writeSettings(orig)
+        Files.setPosixFilePermissions(paths.settingsFile, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"))
+        installer.connect()
+        val bak = paths.settingsFile.resolveSibling("settings.json.claude-stat.bak")
+        assertEquals("rw-------", java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(bak)))
+    }
+
+    // ---- Concurrency ----
+
+    @Test
+    fun concurrentConnectDisconnectStaysConsistent() {
+        writeSettings(orig)
+        val n = 60
+        val errors = java.util.concurrent.ConcurrentLinkedQueue<Throwable>()
+        val start = java.util.concurrent.CountDownLatch(1)
+        fun worker(op: (BridgeInstaller) -> Unit) = Thread {
+            start.await()
+            repeat(n) {
+                try { op(BridgeInstaller(paths, isWindows = false)) } catch (t: Throwable) { errors += t }
+            }
+        }
+        val threads = listOf(
+            worker { it.connect() }, worker { it.disconnect() },
+            worker { it.connect() }, worker { it.status() },
+        )
+        threads.forEach { it.start() }
+        start.countDown()
+        threads.forEach { it.join(60_000) }
+        assertTrue("errors: ${errors.map { it.toString() }}", errors.isEmpty())
+        settings() // parseable
+        installer.disconnect()
+        assertEquals(json(orig), json(Files.readString(paths.settingsFile)))
+        assertNoOriginalSaved()
+    }
+
     private fun runWindowsE2e(exe: List<String>) {
         val inst = BridgeInstaller(paths, isWindows = true)
         inst.connect()

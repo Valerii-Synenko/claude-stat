@@ -24,28 +24,43 @@ class BridgeInstaller(
     private fun commandOf(sl: JsonObject?): String? =
         sl?.get("command")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
 
-    fun status(): BridgeStatus {
+    /** True for any command that runs our bridge script, in whatever form (hand-written, quoted, older format). */
+    private fun referencesBridge(cmd: String?): Boolean {
+        if (cmd == null) return false
+        val c = cmd.replace('\\', '/')
+        val dir = paths.bridgeDir.toAbsolutePath().toString().replace('\\', '/')
+        return c.contains(dir) || c.contains("claude-stat/bridge/bridge.")
+    }
+
+    fun status(): BridgeStatus = synchronized(LOCK) {
         val cmd = commandOf(SettingsJsonPatcher.statusLineOf(readSettings()))
-        return when {
+        when {
             cmd == ourCommand -> BridgeStatus.CONNECTED
             Files.exists(paths.originalStatusLineFile) -> BridgeStatus.REPLACED_EXTERNALLY
             else -> BridgeStatus.NOT_CONNECTED
         }
     }
 
-    fun connect() {
+    fun connect(): Unit = synchronized(LOCK) {
         val text = readSettings()
         val current = SettingsJsonPatcher.statusLineOf(text) // throws before any write
         installScripts()
-        val isOurs = commandOf(current) == ourCommand
-        if (!isOurs) {
-            if (current != null) {
+        val currentCommand = commandOf(current)
+        when {
+            // Ours in some form: never save it as the original (the bridge would then wrap itself).
+            currentCommand == ourCommand || referencesBridge(currentCommand) -> Unit
+            current != null -> {
                 atomicWrite(paths.originalStatusLineFile, current.toString())
-                atomicWrite(paths.originalCommandFile, commandOf(current) ?: "")
+                atomicWrite(paths.originalCommandFile, currentCommand ?: "")
+            }
+            else -> {
+                // No statusLine now: any original saved by an earlier connect is stale.
+                Files.deleteIfExists(paths.originalStatusLineFile)
+                Files.deleteIfExists(paths.originalCommandFile)
             }
         }
         if (text != null && !Files.exists(backupFile)) {
-            Files.copy(paths.settingsFile, backupFile)
+            backup()
         }
         val ours = (current?.deepCopy() ?: JsonObject()).apply {
             addProperty("type", "command")
@@ -54,7 +69,16 @@ class BridgeInstaller(
         atomicWrite(paths.settingsFile, SettingsJsonPatcher.withStatusLine(text, ours))
     }
 
-    fun disconnect() {
+    private fun backup() {
+        Files.copy(paths.settingsFile, backupFile, StandardCopyOption.COPY_ATTRIBUTES)
+        try {
+            Files.setPosixFilePermissions(backupFile, Files.getPosixFilePermissions(paths.settingsFile))
+        } catch (_: UnsupportedOperationException) {
+        } catch (_: java.io.IOException) {
+        }
+    }
+
+    fun disconnect(): Unit = synchronized(LOCK) {
         val text = readSettings()
         if (text != null) {
             val current = SettingsJsonPatcher.statusLineOf(text)
@@ -124,5 +148,10 @@ class BridgeInstaller(
         } finally {
             Files.deleteIfExists(tmp)
         }
+    }
+
+    companion object {
+        /** JVM-wide: settings page, onboarding balloon, widget click and uninstall may run concurrently. */
+        private val LOCK = Any()
     }
 }
