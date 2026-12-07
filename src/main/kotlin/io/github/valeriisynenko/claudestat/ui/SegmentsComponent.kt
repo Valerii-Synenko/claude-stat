@@ -1,0 +1,117 @@
+package io.github.valeriisynenko.claudestat.ui
+
+import com.intellij.ide.ui.UISettings
+import com.intellij.ui.JBColor
+import com.intellij.util.ui.JBFont
+import com.intellij.util.ui.JBUI
+import com.intellij.util.ui.UIUtil
+import io.github.valeriisynenko.claudestat.logic.Severity
+import java.awt.Color
+import java.awt.Dimension
+import java.awt.Font
+import java.awt.Graphics
+import java.awt.Graphics2D
+import java.awt.RenderingHints
+import javax.swing.JComponent
+
+internal sealed interface Segment {
+    data class Text(val text: String, val color: Color? = null) : Segment
+    data class Bar(val percent: Int, val color: Color) : Segment
+}
+
+internal object WidgetColors {
+    val NORMAL_BAR: Color = JBColor(Color(0x3574F0), Color(0x548AF7))
+    val WARNING: Color = JBColor(Color(0xC29E00), Color(0xE5C04A))
+    val CRITICAL: Color = JBColor(Color(0xE55765), Color(0xF07A84))
+    val BAR_TRACK: Color = JBColor(Color(0xDFE1E5), Color(0x43454A))
+
+    /** Text color for a severity; null = default label foreground. */
+    fun text(s: Severity): Color? = when (s) {
+        Severity.NORMAL -> null
+        Severity.WARNING -> WARNING
+        Severity.CRITICAL -> CRITICAL
+    }
+
+    fun bar(s: Severity): Color = text(s) ?: NORMAL_BAR
+}
+
+/** Paints a row of text and bar segments; stale → gray italic text. */
+internal class SegmentsComponent : JComponent() {
+    private var segments: List<Segment> = emptyList()
+    private var stale = false
+
+    init {
+        isOpaque = false
+        border = JBUI.Borders.empty(0, 6)
+    }
+
+    fun update(segments: List<Segment>, stale: Boolean, tooltipHtml: String) {
+        this.segments = segments
+        this.stale = stale
+        toolTipText = tooltipHtml
+        revalidate()
+        repaint()
+    }
+
+    private fun textFont(): Font {
+        val base = JBFont.label()
+        return if (stale) base.deriveFont(Font.ITALIC) else base
+    }
+
+    private val gap get() = JBUI.scale(4)
+    private val barWidth get() = JBUI.scale(44)
+    private val barHeight get() = JBUI.scale(6)
+
+    override fun getPreferredSize(): Dimension {
+        val fm = getFontMetrics(textFont())
+        val w = segments.sumOf {
+            when (it) {
+                is Segment.Text -> fm.stringWidth(it.text)
+                is Segment.Bar -> barWidth
+            }
+        } + gap * maxOf(segments.size - 1, 0)
+        val ins = insets
+        return Dimension(w + ins.left + ins.right, fm.height + ins.top + ins.bottom)
+    }
+
+    override fun getMinimumSize(): Dimension = preferredSize
+
+    override fun paintComponent(g: Graphics) {
+        val g2 = g.create() as Graphics2D
+        try {
+            UISettings.setupAntialiasing(g2)
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+            val font = textFont()
+            g2.font = font
+            val fm = g2.fontMetrics
+            val ins = insets
+            var x = ins.left
+            val baseline = (height - fm.height) / 2 + fm.ascent
+            val gray = UIUtil.getContextHelpForeground()
+            for (s in segments) {
+                when (s) {
+                    is Segment.Text -> {
+                        g2.color = if (stale) gray else s.color ?: foreground ?: UIUtil.getLabelForeground()
+                        g2.drawString(s.text, x, baseline)
+                        x += fm.stringWidth(s.text)
+                    }
+                    is Segment.Bar -> {
+                        val y = (height - barHeight) / 2
+                        val arc = barHeight
+                        g2.color = WidgetColors.BAR_TRACK
+                        g2.fillRoundRect(x, y, barWidth, barHeight, arc, arc)
+                        val fill = barWidth * s.percent.coerceIn(0, 100) / 100
+                        if (fill > 0) {
+                            g2.color = if (stale) gray else s.color
+                            g2.fillRoundRect(x, y, fill, barHeight, arc, arc)
+                        }
+                        x += barWidth
+                    }
+                }
+                x += gap
+            }
+        } finally {
+            g2.dispose()
+        }
+    }
+}

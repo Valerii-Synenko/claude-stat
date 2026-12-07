@@ -16,6 +16,14 @@
         <applicationService serviceImplementation="io.github.valeriisynenko.claudestat.settings.ClaudeStatSettings"/>
         <postStartupActivity implementation="io.github.valeriisynenko.claudestat.bridge.OnboardingActivity"/>
         <notificationGroup id="ClaudeStat" displayType="BALLOON"/>
+        <projectService serviceImplementation="io.github.valeriisynenko.claudestat.ui.ProjectSessionTracker"/>
+        <!-- "Position" is the leftmost standard widget, i.e. the one closest to the background-progress area. -->
+        <statusBarWidgetFactory id="ClaudeStat.Context"
+                                implementation="io.github.valeriisynenko.claudestat.ui.ContextWidgetFactory"
+                                order="before Position"/>
+        <statusBarWidgetFactory id="ClaudeStat.Limits"
+                                implementation="io.github.valeriisynenko.claudestat.ui.LimitsWidgetFactory"
+                                order="after ClaudeStat.Context, before Position"/>
     </extensions>
 
     <applicationListeners>
