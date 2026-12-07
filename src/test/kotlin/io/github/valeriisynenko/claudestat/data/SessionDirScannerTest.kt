@@ -89,4 +89,15 @@ class SessionDirScannerTest {
         val dir = tmp.root.toPath().resolve("nope")
         assertTrue(SessionDirScanner(dir).scan(emptyMap(), now).isEmpty())
     }
+
+    @Test
+    fun leftoverTmpFilesOlderThanAnHourAreDeleted() {
+        val dir = tmp.newFolder().toPath()
+        val old = write(dir, "a.json.tmp", "partial", now.minus(Duration.ofMinutes(61)))
+        val fresh = write(dir, "b.json.tmp", "partial", now.minus(Duration.ofMinutes(5)))
+        val r = SessionDirScanner(dir).scan(emptyMap(), now)
+        assertTrue(r.isEmpty())
+        assertFalse(Files.exists(old))
+        assertTrue(Files.exists(fresh))
+    }
 }

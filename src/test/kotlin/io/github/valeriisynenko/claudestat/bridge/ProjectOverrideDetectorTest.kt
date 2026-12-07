@@ -58,7 +58,12 @@ class ProjectOverrideDetectorTest {
             ProjectOverrideDetector.managedSettingsFiles("Mac OS X"))
         assertEquals(listOf(Path.of("/etc/claude-code/managed-settings.json")),
             ProjectOverrideDetector.managedSettingsFiles("Linux"))
-        assertEquals(listOf(Path.of("C:\\ProgramData\\ClaudeCode\\managed-settings.json")),
-            ProjectOverrideDetector.managedSettingsFiles("Windows 11"))
+        assertEquals(
+            listOf(
+                Path.of("C:\\Program Files\\ClaudeCode\\managed-settings.json"),
+                Path.of("C:\\ProgramData\\ClaudeCode\\managed-settings.json"),
+            ),
+            ProjectOverrideDetector.managedSettingsFiles("Windows 11"),
+        )
     }
 }

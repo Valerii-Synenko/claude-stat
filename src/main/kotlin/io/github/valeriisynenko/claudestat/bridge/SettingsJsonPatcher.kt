@@ -3,6 +3,7 @@ package io.github.valeriisynenko.claudestat.bridge
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonObject
 import com.google.gson.JsonParseException
+import com.google.gson.Strictness
 import com.google.gson.JsonElement
 import com.google.gson.stream.JsonReader
 import com.google.gson.stream.JsonToken
@@ -23,7 +24,7 @@ object SettingsJsonPatcher {
         if (text == null || text.isBlank()) return JsonObject()
         try {
             val reader = JsonReader(StringReader(text))
-            reader.isLenient = false
+            reader.strictness = Strictness.LEGACY_STRICT // what setLenient(false) maps to
             val el = gson.getAdapter(JsonElement::class.java).read(reader)
             if (reader.peek() != JsonToken.END_DOCUMENT) throw IllegalStateException("trailing content")
             if (!el.isJsonObject) throw IllegalStateException("settings.json root is not an object")

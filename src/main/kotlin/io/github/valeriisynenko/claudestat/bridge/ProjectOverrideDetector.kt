@@ -8,14 +8,15 @@ import java.nio.file.Path
 object ProjectOverrideDetector {
     fun managedSettingsFiles(osName: String = System.getProperty("os.name")): List<Path> {
         val os = osName.lowercase()
-        return listOf(
-            when {
-                os.contains("mac") || os.contains("darwin") ->
-                    Path.of("/Library/Application Support/ClaudeCode/managed-settings.json")
-                os.contains("win") -> Path.of("C:\\ProgramData\\ClaudeCode\\managed-settings.json")
-                else -> Path.of("/etc/claude-code/managed-settings.json")
-            },
-        )
+        return when {
+            os.contains("mac") || os.contains("darwin") ->
+                listOf(Path.of("/Library/Application Support/ClaudeCode/managed-settings.json"))
+            os.contains("win") -> listOf(
+                Path.of("C:\\Program Files\\ClaudeCode\\managed-settings.json"),
+                Path.of("C:\\ProgramData\\ClaudeCode\\managed-settings.json"),
+            )
+            else -> listOf(Path.of("/etc/claude-code/managed-settings.json"))
+        }
     }
 
     fun overrides(projectRoot: Path, managed: List<Path> = managedSettingsFiles()): Boolean {

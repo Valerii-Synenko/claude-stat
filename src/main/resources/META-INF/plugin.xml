@@ -12,14 +12,11 @@
     <resource-bundle>messages.ClaudeStatBundle</resource-bundle>
 
     <extensions defaultExtensionNs="com.intellij">
-        <applicationService serviceImplementation="io.github.valeriisynenko.claudestat.data.SessionStore"/>
-        <applicationService serviceImplementation="io.github.valeriisynenko.claudestat.settings.ClaudeStatSettings"/>
         <postStartupActivity implementation="io.github.valeriisynenko.claudestat.bridge.OnboardingActivity"/>
         <applicationConfigurable parentId="tools" id="ClaudeStat" key="settings.title"
                                  bundle="messages.ClaudeStatBundle"
                                  instance="io.github.valeriisynenko.claudestat.settings.ClaudeStatConfigurable"/>
         <notificationGroup id="ClaudeStat" displayType="BALLOON"/>
-        <projectService serviceImplementation="io.github.valeriisynenko.claudestat.ui.ProjectSessionTracker"/>
         <!-- "Position" is the leftmost standard widget, i.e. the one closest to the background-progress area. -->
         <statusBarWidgetFactory id="ClaudeStat.Context"
                                 implementation="io.github.valeriisynenko.claudestat.ui.ContextWidgetFactory"
