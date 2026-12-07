@@ -58,14 +58,38 @@ class SettingsJsonPatcherTest {
     @Test
     fun bridgeCommandQuotesPathWithSpace() {
         assertEquals(
-            """sh "/Users/John Doe/.claude/claude-stat/bridge/bridge.sh"""",
+            "sh '/Users/John Doe/.claude/claude-stat/bridge/bridge.sh'",
             bridgeCommand(Path.of("/Users/John Doe/.claude/claude-stat/bridge/bridge.sh"), isWindows = false),
         )
     }
 
     @Test
-    fun bridgeCommandEscapesQuoteAndBackslashOnPosix() {
-        assertEquals("""sh "/a\"b\\c/bridge.sh"""", bridgeCommand(Path.of("""/a"b\c/bridge.sh"""), isWindows = false))
+    fun bridgeCommandEncodesSingleQuoteAndKeepsDollar() {
+        assertEquals("sh '/a'\\''b/\$x/bridge.sh'", bridgeCommand(Path.of("/a'b/\$x/bridge.sh"), isWindows = false))
+    }
+
+    @Test
+    fun bridgeCommandWindowsBackslashPath() {
+        assertEquals(
+            """powershell -NoProfile -ExecutionPolicy Bypass -File "C:/Users/John Doe/.claude/claude-stat/bridge/bridge.ps1"""",
+            bridgeCommand(Path.of("""C:\Users\John Doe\.claude\claude-stat\bridge\bridge.ps1"""), isWindows = true),
+        )
+    }
+
+    @Test
+    fun strictRejectsLooseJson() {
+        for (bad in listOf("{a:1}", "{'a':1}", "{\"a\":1 // c\n}", "{\"a\":1} x", "{\"a\":1}{}", """{"a": tru}""")) {
+            try {
+                SettingsJsonPatcher.statusLineOf(bad)
+                throw AssertionError("accepted: $bad")
+            } catch (_: SettingsJsonPatcher.InvalidSettings) {
+            }
+        }
+    }
+
+    @Test
+    fun bomAccepted() {
+        assertNull(SettingsJsonPatcher.statusLineOf("\uFEFF{\"a\":1}"))
     }
 
     @Test

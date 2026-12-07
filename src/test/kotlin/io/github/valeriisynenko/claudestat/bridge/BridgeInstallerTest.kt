@@ -148,6 +148,9 @@ class BridgeInstallerTest {
     fun endToEndThroughShWithSpaceInHome() {
         assumeTrue("sh not available", Files.isExecutable(Path.of("/bin/sh")))
         assumeTrue("POSIX only", !hostWindows)
+        home = Files.createTempDirectory("installer \$HOME `x` ")
+        paths = ClaudePaths(emptyMap(), home)
+        installer = BridgeInstaller(paths, isWindows = false)
         writeSettings(orig)
         installer.connect()
         val cmd = settings().getAsJsonObject("statusLine").get("command").asString
@@ -156,6 +159,59 @@ class BridgeInstallerTest {
         p.inputStream.readBytes()
         assertTrue(p.waitFor(20, TimeUnit.SECONDS))
         assertEquals("""{"session_id":"e2e-1","x":1}""", Files.readString(paths.sessionsDir.resolve("e2e-1.json")))
+    }
+
+    @Test
+    fun invalidLooseSettingsUntouched() {
+        for (bad in listOf("{a:1}", "{'b':1}", "{\"a\":1 // c\n}", "{\"a\":1} junk")) {
+            writeSettings(bad)
+            try {
+                installer.connect()
+                throw AssertionError("accepted $bad")
+            } catch (_: SettingsJsonPatcher.InvalidSettings) {
+            }
+            assertEquals(bad, Files.readString(paths.settingsFile))
+        }
+    }
+
+    @Test
+    fun symlinkedSettingsStaysSymlinkAndKeepsMode() {
+        assumeTrue("POSIX only", !hostWindows)
+        val real = Files.createTempDirectory("dotfiles").resolve("settings.json")
+        Files.writeString(real, orig)
+        Files.setPosixFilePermissions(real, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"))
+        Files.createDirectories(paths.claudeDir)
+        Files.createSymbolicLink(paths.settingsFile, real)
+        installer.connect()
+        assertTrue(Files.isSymbolicLink(paths.settingsFile))
+        assertEquals(ourCmd, json(Files.readString(real)).asJsonObject.getAsJsonObject("statusLine").get("command").asString)
+        assertEquals("rw-------", java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(real)))
+        installer.disconnect()
+        assertTrue(Files.isSymbolicLink(paths.settingsFile))
+        assertEquals(json(orig), json(Files.readString(real)))
+    }
+
+    @Test
+    fun disconnectWithCorruptOriginalFallsBackToCommandFile() {
+        writeSettings(orig)
+        installer.connect()
+        Files.writeString(paths.originalStatusLineFile, "{corrupt")
+        installer.disconnect()
+        val sl = settings().getAsJsonObject("statusLine")
+        assertEquals("ccstatusline", sl.get("command").asString)
+        assertFalse(Files.exists(paths.originalStatusLineFile))
+        assertFalse(Files.exists(paths.originalCommandFile))
+    }
+
+    @Test
+    fun disconnectWithEmptyOriginalAndNoCommandRemovesKey() {
+        writeSettings(orig)
+        installer.connect()
+        Files.writeString(paths.originalStatusLineFile, "")
+        Files.writeString(paths.originalCommandFile, "")
+        installer.disconnect()
+        assertFalse(settings().has("statusLine"))
+        assertFalse(Files.exists(paths.originalStatusLineFile))
     }
 
     private fun runWindowsE2e(exe: List<String>) {

@@ -59,15 +59,30 @@ class BridgeInstaller(
         if (text != null) {
             val current = SettingsJsonPatcher.statusLineOf(text)
             if (commandOf(current) == ourCommand) {
-                val original: JsonObject? = if (Files.exists(paths.originalStatusLineFile)) {
-                    JsonParser.parseString(Files.readString(paths.originalStatusLineFile)).asJsonObject
-                } else null
+                val original = readOriginal()
                 atomicWrite(paths.settingsFile, SettingsJsonPatcher.withStatusLine(text, original))
             }
             // else: user changed statusLine after connect; leave their choice untouched.
         }
         Files.deleteIfExists(paths.originalStatusLineFile)
         Files.deleteIfExists(paths.originalCommandFile)
+    }
+
+    private fun readOriginal(): JsonObject? {
+        if (!Files.exists(paths.originalStatusLineFile)) return null
+        try {
+            val el = JsonParser.parseString(Files.readString(paths.originalStatusLineFile))
+            if (el.isJsonObject) return el.asJsonObject
+        } catch (_: Exception) {
+        }
+        val cmd = try {
+            if (Files.exists(paths.originalCommandFile)) Files.readString(paths.originalCommandFile) else ""
+        } catch (_: Exception) { "" }
+        if (cmd.isBlank()) return null
+        return JsonObject().apply {
+            addProperty("type", "command")
+            addProperty("command", cmd)
+        }
     }
 
     private fun installScripts() {
@@ -85,14 +100,29 @@ class BridgeInstaller(
 
     private fun atomicWrite(target: Path, content: String) = atomicCopy(content.toByteArray(Charsets.UTF_8), target)
 
-    private fun atomicCopy(bytes: ByteArray, target: Path) {
-        Files.createDirectories(target.parent)
-        val tmp = target.resolveSibling(target.fileName.toString() + ".tmp")
-        Files.write(tmp, bytes)
+    private fun atomicCopy(bytes: ByteArray, requested: Path) {
+        Files.createDirectories(requested.parent)
+        // Follow symlinks (dotfile managers) so the link itself is preserved.
+        val target = if (Files.isSymbolicLink(requested)) {
+            try { requested.toRealPath() } catch (_: java.io.IOException) { requested }
+        } else requested
+        val tmp = Files.createTempFile(target.parent, target.fileName.toString(), ".tmp")
         try {
-            Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        } catch (_: AtomicMoveNotSupportedException) {
-            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING)
+            Files.write(tmp, bytes)
+            if (Files.exists(target)) {
+                try {
+                    Files.setPosixFilePermissions(tmp, Files.getPosixFilePermissions(target))
+                } catch (_: UnsupportedOperationException) {
+                } catch (_: java.io.IOException) {
+                }
+            }
+            try {
+                Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            Files.deleteIfExists(tmp)
         }
     }
 }
