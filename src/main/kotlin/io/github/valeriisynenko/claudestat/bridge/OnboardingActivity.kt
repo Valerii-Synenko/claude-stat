@@ -11,6 +11,7 @@ import com.intellij.openapi.startup.ProjectActivity
 import io.github.valeriisynenko.claudestat.ClaudeStatBundle
 import io.github.valeriisynenko.claudestat.data.ClaudePaths
 import io.github.valeriisynenko.claudestat.settings.ClaudeStatSettings
+import io.github.valeriisynenko.claudestat.ui.ProjectSessionTracker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
@@ -40,6 +41,7 @@ class OnboardingActivity : ProjectActivity {
                 if (!shown.compareAndSet(false, true)) return
                 notify("onboarding.reconnect.body", NotificationType.WARNING, project) { n ->
                     n.addAction(connectAction("onboarding.reconnect.action", project))
+                    n.addAction(keepMineAction(project))
                 }
             }
         }
@@ -50,12 +52,29 @@ class OnboardingActivity : ProjectActivity {
             ApplicationManager.getApplication().executeOnPooledThread {
                 try {
                     BridgeInstaller(ClaudePaths()).connect()
+                    ProjectSessionTracker.refreshAll()
                     notify("onboarding.connected", NotificationType.INFORMATION, project)
                 } catch (_: SettingsJsonPatcher.InvalidSettings) {
                     notify("onboarding.invalid", NotificationType.ERROR, project)
                 } catch (e: Exception) {
                     LOG.warn("Connect failed", e)
                     notify("onboarding.failed", NotificationType.ERROR, project)
+                }
+            }
+        }
+
+    /** Accepts the user's own statusLine: disconnect() leaves it untouched and deletes our saved original. */
+    private fun keepMineAction(project: Project) =
+        NotificationAction.createSimpleExpiring(ClaudeStatBundle.message("onboarding.keepMine.action")) {
+            ApplicationManager.getApplication().executeOnPooledThread {
+                try {
+                    BridgeInstaller(ClaudePaths()).disconnect()
+                    ProjectSessionTracker.refreshAll()
+                } catch (_: SettingsJsonPatcher.InvalidSettings) {
+                    notify("onboarding.invalid", NotificationType.ERROR, project)
+                } catch (e: Exception) {
+                    LOG.warn("Disconnect failed", e)
+                    notify("onboarding.keepMine.failed", NotificationType.ERROR, project)
                 }
             }
         }

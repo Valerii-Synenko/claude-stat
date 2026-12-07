@@ -5,7 +5,6 @@ import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.options.Configurable
 import com.intellij.openapi.options.ConfigurationException
-import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.ui.DialogPanel
 import com.intellij.openapi.ui.Messages
 import com.intellij.ui.dsl.builder.COLUMNS_SHORT
@@ -29,6 +28,7 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
     private var panel: DialogPanel? = null
     private val statusLabel = JBLabel()
     private val actionButton = JButton()
+    private val keepButton = JButton(ClaudeStatBundle.message("settings.keepMine"))
     private var status: BridgeStatus = BridgeStatus.NOT_CONNECTED
 
     override fun getDisplayName(): String = ClaudeStatBundle.message("settings.title")
@@ -45,7 +45,8 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
         loadFromSettings()
         status = readStatus()
         updateStatusUi()
-        actionButton.addActionListener { toggleBridge() }
+        actionButton.addActionListener { runBridgeOp(disconnect = status == BridgeStatus.CONNECTED) }
+        keepButton.addActionListener { runBridgeOp(disconnect = true) }
         panel {
             group(ClaudeStatBundle.message("settings.group.context")) {
                 thresholdRow(::ctxWarn, ::ctxCritical)
@@ -57,6 +58,7 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
                 row {
                     cell(statusLabel)
                     cell(actionButton)
+                    cell(keepButton)
                 }
             }
         }.also { panel = it }
@@ -94,6 +96,7 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
         s.ctxCritical = ctxCritical
         s.limWarn = limWarn
         s.limCritical = limCritical
+        ProjectSessionTracker.refreshAll()
     }
 
     override fun reset() {
@@ -130,11 +133,16 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
         statusLabel.text = ClaudeStatBundle.message(labelKey)
         actionButton.text = ClaudeStatBundle.message(buttonKey)
         actionButton.isEnabled = true
+        // "Keep my statusLine": accept the user's replacement and forget our saved original.
+        keepButton.isVisible = status == BridgeStatus.REPLACED_EXTERNALLY
+        keepButton.isEnabled = true
     }
 
-    private fun toggleBridge() {
-        val disconnect = status == BridgeStatus.CONNECTED
+    internal fun keepButtonVisible(): Boolean = keepButton.isVisible
+
+    private fun runBridgeOp(disconnect: Boolean) {
         actionButton.isEnabled = false
+        keepButton.isEnabled = false
         ApplicationManager.getApplication().executeOnPooledThread {
             var error: String? = null
             try {
@@ -153,9 +161,7 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
                 if (error != null) {
                     Messages.showErrorDialog(error, ClaudeStatBundle.message("notification.title"))
                 } else {
-                    for (p in ProjectManager.getInstance().openProjects) {
-                        if (!p.isDisposed) ProjectSessionTracker.getInstance(p).refresh()
-                    }
+                    ProjectSessionTracker.refreshAll()
                 }
             }, ModalityState.any())
         }

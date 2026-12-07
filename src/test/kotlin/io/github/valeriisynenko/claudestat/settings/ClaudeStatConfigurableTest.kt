@@ -40,4 +40,23 @@ class ClaudeStatConfigurableTest : BasePlatformTestCase() {
         assertEquals(beforeLim, s.limitThresholds)
         c.disposeUIResources()
     }
+
+    fun testReplacedExternallyOffersReconnectAndKeep() {
+        val home = Files.createTempDirectory("claude-stat-settings")
+        val paths = ClaudePaths(emptyMap(), home)
+        Files.createDirectories(paths.dataDir)
+        Files.writeString(paths.settingsFile, """{"statusLine":{"type":"command","command":"mine"}}""")
+        Files.writeString(paths.originalStatusLineFile, """{"type":"command","command":"old"}""")
+        val c = ClaudeStatConfigurable(paths)
+        c.createComponent()
+        assertTrue(c.keepButtonVisible())
+        c.disposeUIResources()
+    }
+
+    fun testNotConnectedHidesKeep() {
+        val c = configurable()
+        c.createComponent()
+        assertFalse(c.keepButtonVisible())
+        c.disposeUIResources()
+    }
 }

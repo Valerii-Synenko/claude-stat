@@ -8,6 +8,7 @@ import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerEvent
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.vfs.VirtualFile
 import io.github.valeriisynenko.claudestat.air.AirSessionResolver
 import io.github.valeriisynenko.claudestat.bridge.BridgeInstaller
@@ -137,5 +138,12 @@ class ProjectSessionTracker(private val project: Project, private val cs: Corout
         private val LOG = logger<ProjectSessionTracker>()
 
         fun getInstance(project: Project): ProjectSessionTracker = project.service()
+
+        /** Forces a recompute in every open project (after connect/disconnect or a settings change). */
+        fun refreshAll() {
+            for (p in ProjectManager.getInstance().openProjects) {
+                if (!p.isDisposed) getInstance(p).refresh()
+            }
+        }
     }
 }
