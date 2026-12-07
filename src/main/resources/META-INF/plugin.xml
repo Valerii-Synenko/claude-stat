@@ -12,6 +12,7 @@
     <resource-bundle>messages.ClaudeStatBundle</resource-bundle>
 
     <extensions defaultExtensionNs="com.intellij">
+        <applicationService serviceImplementation="io.github.valeriisynenko.claudestat.data.SessionStore"/>
         <notificationGroup id="ClaudeStat" displayType="BALLOON"/>
     </extensions>
 </idea-plugin>
