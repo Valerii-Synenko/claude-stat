@@ -1,0 +1,119 @@
+package io.github.valeriisynenko.claudestat.bridge
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Test
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermissions
+import java.util.concurrent.TimeUnit
+
+class BridgeScriptTest {
+    private lateinit var root: Path
+    private lateinit var data: Path
+    private lateinit var script: Path
+
+    private class Result(val exit: Int, val out: ByteArray)
+
+    @Before
+    fun setUp() {
+        assumeTrue("sh not available", Files.isExecutable(Path.of("/bin/sh")) || Files.isExecutable(Path.of("/usr/bin/sh")))
+        root = Files.createTempDirectory("bridge-test")
+        data = root.resolve("data")
+        Files.createDirectories(data.resolve("bridge"))
+        script = data.resolve("bridge/bridge.sh")
+        val res = javaClass.getResourceAsStream("/bridge/bridge.sh")
+        assertTrue("bridge.sh resource missing", res != null)
+        res!!.use { Files.copy(it, script) }
+    }
+
+    private fun original(cmd: String) {
+        Files.write(data.resolve("original-command.txt"), cmd.toByteArray(Charsets.UTF_8))
+    }
+
+    private fun run(stdin: String): Result {
+        val p = ProcessBuilder("sh", script.toString()).redirectErrorStream(false).start()
+        p.outputStream.use { it.write(stdin.toByteArray(Charsets.UTF_8)) }
+        val out = p.inputStream.readBytes()
+        if (!p.waitFor(10, TimeUnit.SECONDS)) {
+            p.destroyForcibly()
+            throw AssertionError("bridge timed out")
+        }
+        return Result(p.exitValue(), out)
+    }
+
+    private val payload = """{"session_id":"abc-1","session_name":"Привет мир","x":1}"""
+
+    @Test
+    fun writesSessionFileWithStdin() {
+        val r = run(payload)
+        assertEquals(0, r.exit)
+        assertEquals(payload, Files.readString(data.resolve("sessions/abc-1.json")))
+        assertFalse(Files.exists(data.resolve("sessions/abc-1.json.tmp")))
+    }
+
+    @Test
+    fun noOriginalMeansEmptyStdout() {
+        val r = run(payload)
+        assertEquals(0, r.exit)
+        assertEquals(0, r.out.size)
+    }
+
+    @Test
+    fun originalReceivesSameStdin() {
+        original("cat | wc -c | tr -d ' '")
+        val r = run(payload)
+        assertEquals(payload.toByteArray(Charsets.UTF_8).size.toString(), String(r.out, Charsets.UTF_8).trim())
+    }
+
+    @Test
+    fun originalOutputPassesThroughByteIdentical() {
+        original("cat")
+        val r = run(payload)
+        assertArrayEquals(payload.toByteArray(Charsets.UTF_8), r.out)
+    }
+
+    @Test
+    fun pipesAndQuotesInOriginal() {
+        original("""echo "a|b" && printf '%s' 'q"uote'""")
+        val r = run(payload)
+        assertEquals("a|b\nq\"uote", String(r.out, Charsets.UTF_8))
+    }
+
+    @Test
+    fun originalFailureStillExitsZero() {
+        original("exit 3")
+        assertEquals(0, run(payload).exit)
+    }
+
+    @Test
+    fun unsafeSessionIdWritesNothingButOriginalRuns() {
+        original("printf ran")
+        val r = run("""{"session_id":"../evil","a":1}""")
+        assertEquals(0, r.exit)
+        assertEquals("ran", String(r.out, Charsets.UTF_8))
+        Files.walk(root).use { s -> assertTrue(s.noneMatch { it.fileName.toString().contains("evil") }) }
+        assertFalse(Files.exists(data.resolve("sessions")))
+    }
+
+    @Test
+    fun unwritableSessionsDirStillRunsOriginal() {
+        assumeTrue("POSIX only", !System.getProperty("os.name").lowercase().contains("win"))
+        assumeTrue("root ignores chmod", System.getProperty("user.name") != "root")
+        val sessions = Files.createDirectories(data.resolve("sessions"))
+        Files.setPosixFilePermissions(sessions, PosixFilePermissions.fromString("r-x------"))
+        try {
+            original("printf ok")
+            val r = run(payload)
+            assertEquals(0, r.exit)
+            assertEquals("ok", String(r.out, Charsets.UTF_8))
+            assertFalse(Files.exists(sessions.resolve("abc-1.json")))
+        } finally {
+            Files.setPosixFilePermissions(sessions, PosixFilePermissions.fromString("rwx------"))
+        }
+    }
+}
