@@ -6,6 +6,7 @@ import com.intellij.openapi.wm.StatusBar
 import com.intellij.openapi.wm.StatusBarWidget
 import com.intellij.openapi.wm.StatusBarWidgetFactory
 import io.github.valeriisynenko.claudestat.ClaudeStatBundle
+import io.github.valeriisynenko.claudestat.settings.ClaudeStatSettings
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import java.awt.Cursor
@@ -48,7 +49,7 @@ class LimitWidget(
 class FiveHourWidgetFactory : StatusBarWidgetFactory {
     override fun getId(): String = FIVE_HOUR_WIDGET_ID
     override fun getDisplayName(): String = ClaudeStatBundle.message("widget.fiveHour.name")
-    override fun isAvailable(project: Project): Boolean = true
+    override fun isAvailable(project: Project): Boolean = ClaudeStatSettings.getInstance().isWidgetVisible(FIVE_HOUR_WIDGET_ID)
     override fun createWidget(project: Project): StatusBarWidget = LimitWidget(project, FIVE_HOUR_WIDGET_ID) { it.fiveHour }
     override fun canBeEnabledOn(statusBar: StatusBar): Boolean = true
 }
@@ -56,7 +57,7 @@ class FiveHourWidgetFactory : StatusBarWidgetFactory {
 class SevenDayWidgetFactory : StatusBarWidgetFactory {
     override fun getId(): String = SEVEN_DAY_WIDGET_ID
     override fun getDisplayName(): String = ClaudeStatBundle.message("widget.sevenDay.name")
-    override fun isAvailable(project: Project): Boolean = true
+    override fun isAvailable(project: Project): Boolean = ClaudeStatSettings.getInstance().isWidgetVisible(SEVEN_DAY_WIDGET_ID)
     override fun createWidget(project: Project): StatusBarWidget = LimitWidget(project, SEVEN_DAY_WIDGET_ID) { it.sevenDay }
     override fun canBeEnabledOn(statusBar: StatusBar): Boolean = true
 }

@@ -8,6 +8,9 @@ import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.service
 import io.github.valeriisynenko.claudestat.logic.ColorStops
 import io.github.valeriisynenko.claudestat.ui.BarDisplay
+import io.github.valeriisynenko.claudestat.ui.CONTEXT_WIDGET_ID
+import io.github.valeriisynenko.claudestat.ui.FIVE_HOUR_WIDGET_ID
+import io.github.valeriisynenko.claudestat.ui.SEVEN_DAY_WIDGET_ID
 import io.github.valeriisynenko.claudestat.ui.ContextRows
 
 @State(name = "ClaudeStatSettings", storages = [Storage("claudeStat.xml")])
@@ -21,6 +24,9 @@ class ClaudeStatSettings : SimplePersistentStateComponent<ClaudeStatSettings.Sta
         var limOrange by property(90)
         var limRed by property(97)
         var onboardingDismissed by property(false)
+        var showContextWidget by property(true)
+        var showFiveHourWidget by property(true)
+        var showSevenDayWidget by property(true)
         var showBar by property(true)
         var showPercent by property(true)
         var ctxShowFull by property(true)
@@ -31,6 +37,21 @@ class ClaudeStatSettings : SimplePersistentStateComponent<ClaudeStatSettings.Sta
 
     val contextStops: ColorStops get() = ColorStops(state.ctxYellow, state.ctxOrange, state.ctxRed)
     val limitStops: ColorStops get() = ColorStops(state.limYellow, state.limOrange, state.limRed)
+    fun isWidgetVisible(id: String): Boolean = when (id) {
+        CONTEXT_WIDGET_ID -> state.showContextWidget
+        FIVE_HOUR_WIDGET_ID -> state.showFiveHourWidget
+        SEVEN_DAY_WIDGET_ID -> state.showSevenDayWidget
+        else -> true
+    }
+
+    fun setWidgetVisible(id: String, visible: Boolean) {
+        when (id) {
+            CONTEXT_WIDGET_ID -> state.showContextWidget = visible
+            FIVE_HOUR_WIDGET_ID -> state.showFiveHourWidget = visible
+            SEVEN_DAY_WIDGET_ID -> state.showSevenDayWidget = visible
+        }
+    }
+
     val barDisplay: BarDisplay get() = BarDisplay(state.showBar, state.showPercent)
     val contextRows: ContextRows
         get() = ContextRows(state.ctxShowFull, state.ctxShowTokens, state.ctxShowModel, state.ctxShowCost)

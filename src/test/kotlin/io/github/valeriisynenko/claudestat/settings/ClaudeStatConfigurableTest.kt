@@ -88,6 +88,23 @@ class ClaudeStatConfigurableTest : BasePlatformTestCase() {
         c.disposeUIResources()
     }
 
+    private fun factory(id: String) =
+        com.intellij.openapi.wm.StatusBarWidgetFactory.EP_NAME.extensionList.first { it.id == id }
+
+    fun testHidingSevenDayWidgetMakesItUnavailable() {
+        val c = configurable()
+        c.createComponent()
+        c.setVisibleWidgets(context = true, fiveHour = true, sevenDay = false)
+        c.apply()
+        assertTrue(factory("ClaudeStat.Context").isAvailable(project))
+        assertTrue(factory("ClaudeStat.FiveHour").isAvailable(project))
+        assertFalse(factory("ClaudeStat.SevenDay").isAvailable(project))
+        c.setVisibleWidgets(context = true, fiveHour = true, sevenDay = true)
+        c.apply()
+        assertTrue(factory("ClaudeStat.SevenDay").isAvailable(project))
+        c.disposeUIResources()
+    }
+
     fun testApplyRejectsOutOfRange() = assertRejected(ColorStops(0, 50, 60), ColorStops(75, 90, 97))
 
     fun testReplacedExternallyOffersReconnectAndKeep() {

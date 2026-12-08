@@ -13,6 +13,7 @@ import io.github.valeriisynenko.claudestat.ClaudeStatBundle
 import io.github.valeriisynenko.claudestat.bridge.BridgeInstaller
 import io.github.valeriisynenko.claudestat.bridge.SettingsJsonPatcher
 import io.github.valeriisynenko.claudestat.data.ClaudePaths
+import io.github.valeriisynenko.claudestat.settings.ClaudeStatSettings
 import kotlinx.coroutines.Job
 import java.awt.Cursor
 import java.awt.event.MouseAdapter
@@ -87,7 +88,7 @@ class ContextWidget(private val project: Project) : CustomStatusBarWidget {
 class ContextWidgetFactory : StatusBarWidgetFactory {
     override fun getId(): String = CONTEXT_WIDGET_ID
     override fun getDisplayName(): String = ClaudeStatBundle.message("widget.context.name")
-    override fun isAvailable(project: Project): Boolean = true
+    override fun isAvailable(project: Project): Boolean = ClaudeStatSettings.getInstance().isWidgetVisible(CONTEXT_WIDGET_ID)
     override fun createWidget(project: Project): StatusBarWidget = ContextWidget(project)
     override fun canBeEnabledOn(statusBar: StatusBar): Boolean = true
 }

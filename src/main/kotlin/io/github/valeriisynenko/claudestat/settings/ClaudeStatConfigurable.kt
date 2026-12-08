@@ -10,7 +10,14 @@ import com.intellij.openapi.ui.Messages
 import com.intellij.ui.dsl.builder.COLUMNS_SHORT
 import com.intellij.ui.dsl.builder.bindIntText
 import com.intellij.ui.dsl.builder.bindSelected
+import com.intellij.openapi.components.service
+import com.intellij.openapi.project.ProjectManager
+import com.intellij.openapi.wm.StatusBarWidgetFactory
+import com.intellij.openapi.wm.impl.status.widget.StatusBarWidgetsManager
 import io.github.valeriisynenko.claudestat.ui.BarDisplay
+import io.github.valeriisynenko.claudestat.ui.CONTEXT_WIDGET_ID
+import io.github.valeriisynenko.claudestat.ui.FIVE_HOUR_WIDGET_ID
+import io.github.valeriisynenko.claudestat.ui.SEVEN_DAY_WIDGET_ID
 import io.github.valeriisynenko.claudestat.ui.ContextRows
 import com.intellij.ui.dsl.builder.columns
 import com.intellij.ui.dsl.builder.Panel
@@ -30,6 +37,9 @@ import io.github.valeriisynenko.claudestat.ui.ProjectSessionTracker
 import javax.swing.JButton
 
 class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : Configurable {
+    private var showCtxWidget = true
+    private var showFiveHourWidget = true
+    private var showSevenDayWidget = true
     private var showBar = true
     private var showPercent = true
     private var rowFull = true
@@ -66,7 +76,25 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
         val st = ClaudeStatSettings.getInstance()
         setLocalDisplay(st.barDisplay)
         setLocalRows(st.contextRows)
+        showCtxWidget = widgetEnabled(CONTEXT_WIDGET_ID)
+        showFiveHourWidget = widgetEnabled(FIVE_HOUR_WIDGET_ID)
+        showSevenDayWidget = widgetEnabled(SEVEN_DAY_WIDGET_ID)
     }
+
+    private fun widgetEnabled(id: String) = ClaudeStatSettings.getInstance().isWidgetVisible(id)
+
+    /** Stores visibility and asks every open project's status bar to re-check the widget's availability. */
+    private fun setWidgetEnabled(id: String, enabled: Boolean) {
+        if (widgetEnabled(id) == enabled) return
+        ClaudeStatSettings.getInstance().setWidgetVisible(id, enabled)
+        val factory = StatusBarWidgetFactory.EP_NAME.extensionList.firstOrNull { it.id == id } ?: return
+        for (project in ProjectManager.getInstance().openProjects) {
+            if (!project.isDisposed) project.service<StatusBarWidgetsManager>().updateWidget(factory)
+        }
+    }
+
+    private fun localWidgets() = Triple(showCtxWidget, showFiveHourWidget, showSevenDayWidget)
+    private fun savedWidgets() = Triple(widgetEnabled(CONTEXT_WIDGET_ID), widgetEnabled(FIVE_HOUR_WIDGET_ID), widgetEnabled(SEVEN_DAY_WIDGET_ID))
 
     private fun setLocalDisplay(d: BarDisplay) {
         showBar = d.bar; showPercent = d.percent
@@ -99,6 +127,9 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
                 stopRows(::limYellow, ::limOrange, ::limRed, limPreview)
             }
             group(ClaudeStatBundle.message("settings.group.statusBar")) {
+                row { checkBox(ClaudeStatBundle.message("settings.widget.context")).bindSelected(::showCtxWidget) }
+                row { checkBox(ClaudeStatBundle.message("settings.widget.fiveHour")).bindSelected(::showFiveHourWidget) }
+                row { checkBox(ClaudeStatBundle.message("settings.widget.sevenDay")).bindSelected(::showSevenDayWidget) }
                 row { checkBox(ClaudeStatBundle.message("settings.showBar")).bindSelected(::showBar) }
                 row { checkBox(ClaudeStatBundle.message("settings.showPercent")).bindSelected(::showPercent) }
             }
@@ -164,7 +195,8 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
         panel?.apply()
         val s = ClaudeStatSettings.getInstance()
         val (ctx, lim) = local()
-        return ctx != s.contextStops || lim != s.limitStops || localDisplay() != s.barDisplay || localRows() != s.contextRows
+        return ctx != s.contextStops || lim != s.limitStops || localDisplay() != s.barDisplay || localRows() != s.contextRows ||
+            localWidgets() != savedWidgets()
     }
 
     @Throws(ConfigurationException::class)
@@ -191,6 +223,9 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
         s.ctxShowTokens = rowTokens
         s.ctxShowModel = rowModel
         s.ctxShowCost = rowCost
+        setWidgetEnabled(CONTEXT_WIDGET_ID, showCtxWidget)
+        setWidgetEnabled(FIVE_HOUR_WIDGET_ID, showFiveHourWidget)
+        setWidgetEnabled(SEVEN_DAY_WIDGET_ID, showSevenDayWidget)
         s.ctxYellow = ctx.yellow
         s.ctxOrange = ctx.orange
         s.ctxRed = ctx.red
@@ -211,6 +246,11 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
     }
 
     /** Test hooks: set the local copy and sync the UI from it. */
+    internal fun setVisibleWidgets(context: Boolean, fiveHour: Boolean, sevenDay: Boolean) {
+        showCtxWidget = context; showFiveHourWidget = fiveHour; showSevenDayWidget = sevenDay
+        panel?.reset()
+    }
+
     internal fun setBarDisplay(d: BarDisplay) {
         setLocalDisplay(d); panel?.reset()
     }

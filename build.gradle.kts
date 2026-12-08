@@ -48,7 +48,7 @@ intellijPlatform {
         }
 
         ideaVersion {
-            sinceBuild = "252" // verified: Plugin Verifier compatible with 252, 253, 261, 262, 263
+            sinceBuild = "253" // verified: Plugin Verifier compatible with 253, 261, 262, 263 (252 lacks StatusBarWidgetsManager.updateWidget(factory))
             // untilBuild intentionally not set
         }
     }
