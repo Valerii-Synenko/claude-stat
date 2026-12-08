@@ -10,6 +10,9 @@ import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.wm.ToolWindowManager
+import com.intellij.openapi.wm.ex.ToolWindowManagerListener
+import io.github.valeriisynenko.claudestat.air.AirIdentities
 import io.github.valeriisynenko.claudestat.air.AirSessionResolver
 import io.github.valeriisynenko.claudestat.bridge.BridgeInstaller
 import io.github.valeriisynenko.claudestat.bridge.BridgeStatus
@@ -58,6 +61,8 @@ class ProjectSessionTracker(private val project: Project, private val cs: Corout
     /** Selected editor file, captured on the EDT by the listener; read by the recompute coroutine. */
     private val selectedFile = MutableStateFlow<VirtualFile?>(null)
     private val tick = MutableStateFlow(0L)
+    /** True while the Terminal tool window has focus; captured on the EDT. */
+    private val terminalFocused = MutableStateFlow(false)
 
     init {
         project.messageBus.connect(cs).subscribe(
@@ -65,6 +70,14 @@ class ProjectSessionTracker(private val project: Project, private val cs: Corout
             object : FileEditorManagerListener {
                 override fun selectionChanged(event: FileEditorManagerEvent) {
                     selectedFile.value = event.newFile
+                }
+            },
+        )
+        project.messageBus.connect(cs).subscribe(
+            ToolWindowManagerListener.TOPIC,
+            object : ToolWindowManagerListener {
+                override fun stateChanged(toolWindowManager: ToolWindowManager) {
+                    terminalFocused.value = toolWindowManager.activeToolWindowId == TERMINAL_TOOL_WINDOW_ID
                 }
             },
         )
@@ -80,10 +93,12 @@ class ProjectSessionTracker(private val project: Project, private val cs: Corout
             }
         }
         cs.launch(Dispatchers.IO) {
-            combine(service<SessionStore>().snapshots, selectedFile, tick) { snaps, file, _ -> snaps to file }
-                .collectLatest { (snaps, file) ->
+            combine(service<SessionStore>().snapshots, selectedFile, terminalFocused, tick) { snaps, file, terminal, _ ->
+                Triple(snaps, file, terminal)
+            }
+                .collectLatest { (snaps, file, terminal) ->
                     try {
-                        recompute(snaps, file)
+                        recompute(snaps, file, terminal)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -102,7 +117,7 @@ class ProjectSessionTracker(private val project: Project, private val cs: Corout
     internal fun <T> collectOnEdt(flow: StateFlow<T>, block: (T) -> Unit): Job =
         cs.launch(Dispatchers.EDT) { flow.collect { block(it) } }
 
-    private fun recompute(snapshots: Map<String, SessionSnapshot>, file: VirtualFile?) {
+    private fun recompute(snapshots: Map<String, SessionSnapshot>, file: VirtualFile?, terminalFocused: Boolean) {
         val now = Instant.now()
         val settings = ClaudeStatSettings.getInstance()
         val ctxS = settings.contextStops
@@ -123,7 +138,9 @@ class ProjectSessionTracker(private val project: Project, private val cs: Corout
 
         // Ownership check (filesystem canonicalisation) runs once per snapshot per recompute.
         val mine = root?.let { all.filter(SessionSelector.inProject(it)) } ?: emptyList()
-        val current = SessionSelector.selectAmong(mine, preferred)
+        // Terminal focused → the session typed into there (not started by Air); otherwise follow the editor tab.
+        val current = (if (terminalFocused) SessionSelector.selectTerminal(mine, AirIdentities.allSessionIds()) else null)
+            ?: SessionSelector.selectAmong(mine, preferred)
         val others = SessionSelector.othersAmong(mine, current)
             .filter { Duration.between(it.updatedAt, now) <= OTHER_SESSION_WINDOW }
         val over = SessionSelector.overThreshold(others, ctxS.yellow, now)
@@ -141,6 +158,7 @@ class ProjectSessionTracker(private val project: Project, private val cs: Corout
     }
 
     companion object {
+        private const val TERMINAL_TOOL_WINDOW_ID = "Terminal"
         private const val TICK_MS = 60_000L
         private val LOG = logger<ProjectSessionTracker>()
 

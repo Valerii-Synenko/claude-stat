@@ -40,4 +40,12 @@ class AirIdentitiesTest {
     @Test fun missingDirIsNull() {
         assertNull(AirIdentities.lookup("local:zzz", tmp.root.toPath()))
     }
+
+    @Test fun allSessionIdsCollectsEveryRegistration() {
+        write("h1", "not json")
+        write("h2", json)
+        assertEquals(setOf("516256cc-96b2-437c-ab89-b61e16dd1901"), AirIdentities.allSessionIds(tmp.root.toPath()))
+    }
+
+    @Test fun allSessionIdsEmptyWithoutAir() = assertEquals(emptySet<String>(), AirIdentities.allSessionIds(tmp.root.toPath()))
 }

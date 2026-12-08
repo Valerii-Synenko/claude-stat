@@ -33,6 +33,33 @@ object AirIdentities {
         return null
     }
 
+    /** Every Claude session id that Air has registered in this IDE; empty when Air is absent or unreadable. */
+    fun allSessionIds(configDir: Path = PathManager.getConfigDir()): Set<String> {
+        val out = HashSet<String>()
+        try {
+            val root = configDir.resolve("air").resolve("session-identities")
+            if (!Files.isDirectory(root)) return out
+            Files.newDirectoryStream(root).use { dirs ->
+                for (dir in dirs) {
+                    try {
+                        val file = dir.resolve("session-identities.json")
+                        if (!Files.isRegularFile(file)) continue
+                        val regs = JsonParser.parseString(Files.readString(file)).asJsonObject.getAsJsonArray("registrations") ?: continue
+                        for (r in regs) {
+                            r.asJsonObject.getAsJsonObject("currentAgentIdentity")?.get("sessionId")?.asString
+                                ?.takeIf { it.isNotEmpty() }?.let(out::add)
+                        }
+                    } catch (e: Exception) {
+                        if (warned.compareAndSet(false, true)) logger<AirIdentities>().debug("Unreadable $dir", e)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            if (warned.compareAndSet(false, true)) logger<AirIdentities>().debug("Air identities scan failed", e)
+        }
+        return out
+    }
+
     private fun fromFile(file: Path, localSessionId: String): String? {
         val regs = JsonParser.parseString(Files.readString(file)).asJsonObject.getAsJsonArray("registrations") ?: return null
         for (r in regs) {

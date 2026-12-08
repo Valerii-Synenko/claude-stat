@@ -58,6 +58,10 @@ object SessionSelector {
         return mine.filter { it.contextPercent != null }.maxByOrNull { it.updatedAt } ?: mine.maxByOrNull { it.updatedAt }
     }
 
+    /** The session to show while the Terminal tool window is focused: the best project session not started by Air. */
+    fun selectTerminal(mine: Collection<SessionSnapshot>, airSessionIds: Set<String>): SessionSnapshot? =
+        selectAmong(mine.filter { it.sessionId !in airSessionIds }, null)
+
     fun othersOverThreshold(
         all: Collection<SessionSnapshot>,
         projectRoot: Path,

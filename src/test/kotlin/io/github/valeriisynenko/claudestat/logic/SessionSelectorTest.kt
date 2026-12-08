@@ -102,4 +102,17 @@ class SessionSelectorTest {
         val empty = snap("new", pct = null, at = now)
         assertEquals("new", SessionSelector.selectAmong(listOf(withData, empty), "new")?.sessionId)
     }
+
+    @Test fun terminalPicksNewestNonAirSessionWithData() {
+        val air = snap("air", pct = 50, at = now)
+        val term = snap("term", pct = 20, at = now.minusSeconds(60))
+        val termEmpty = snap("termEmpty", pct = null, at = now.minusSeconds(10))
+        assertEquals("term", SessionSelector.selectTerminal(listOf(air, term, termEmpty), setOf("air"))?.sessionId)
+    }
+
+    @Test fun terminalFallsBackToEmptyTerminalSession() =
+        assertEquals("t", SessionSelector.selectTerminal(listOf(snap("t", pct = null)), emptySet())?.sessionId)
+
+    @Test fun terminalNullWhenOnlyAirSessions() =
+        assertEquals(null, SessionSelector.selectTerminal(listOf(snap("air", pct = 5)), setOf("air")))
 }
