@@ -86,18 +86,24 @@ class WidgetTextTest {
         assertTrue(tip, tip.contains("Waiting for Claude"))
     }
 
-    @Test fun titleIsSeparateAndBodyStartsWithSeparatorThenSessionName() {
+    @Test fun titleIsSeparateAndBodyStartsWithCenteredSessionName() {
         val v = context(snap("a", 42, name = "Тест."))
-        assertEquals("Context Window Usage", v.title)
-        assertFalse(v.tooltipHtml, v.tooltipHtml.contains("<b>Context Window Usage</b>"))
-        assertTrue(v.tooltipHtml, v.tooltipHtml.startsWith("<html><hr><center>Тест.</center>"))
+        assertEquals("Context Window", v.title)
+        assertTrue(v.tooltipHtml, v.tooltipHtml.startsWith("<html><center>Тест.</center>"))
+    }
+
+    @Test fun noSeparatorsInDetails() {
+        val other = snap("b", 91)
+        assertFalse(context(snap("a", 42), listOf(other), listOf(other), overridden = true).tooltipHtml.contains("<hr>"))
+        val w = LimitWindow(22, now.plus(Duration.ofDays(4)))
+        assertFalse(WidgetText.limit(LimitKind.FIVE_HOUR, w, now, lim, now).tooltipHtml.contains("<hr>"))
+        assertFalse(WidgetText.limit(LimitKind.FIVE_HOUR, null, null, lim, now).tooltipHtml.contains("<hr>"))
     }
 
     @Test fun limitTitleIsSeparate() {
         val v = WidgetText.limit(LimitKind.SEVEN_DAY, LimitWindow(22, now.plus(Duration.ofDays(4))), now, lim, now)
         assertEquals("7-day limit", v.title)
-        assertTrue(v.tooltipHtml, v.tooltipHtml.startsWith("<html><hr>"))
-        assertFalse(v.tooltipHtml, v.tooltipHtml.contains("<b>7-day limit</b>"))
+        assertTrue(v.tooltipHtml, v.tooltipHtml.startsWith("<html><table"))
     }
 
     @Test fun keysDoNotWrap() = assertTrue(context(snap("a", 42)).tooltipHtml.contains("nowrap"))

@@ -50,7 +50,7 @@ object WidgetText {
         if (bridge != BridgeStatus.CONNECTED) {
             return IndicatorView(
                 label, null, 0.0, false, false, null, false, true,
-                tooltipHtml = "<html><hr>" + esc(message("tooltip.notConnected")) + "</html>",
+                tooltipHtml = "<html>" + esc(message("tooltip.notConnected")) + "</html>",
                 title = message("tooltip.context.title"),
             )
         }
@@ -81,9 +81,9 @@ object WidgetText {
     ): String {
         val parts = ArrayList<String>()
         if (current == null) {
-            parts += "<hr>" + esc(message("tooltip.noSession"))
+            parts += esc(message("tooltip.noSession"))
         } else {
-            parts += "<hr><center>${esc(displayName(current, now))}</center><br>"
+            parts += "<center>${esc(displayName(current, now))}</center><br>"
             val rows = ArrayList<Pair<String, String>>()
             rows += message("tooltip.full") to (percent?.let { dot(colorPosition(it, s)) + esc("$it%") } ?: esc(message("widget.context.none")))
             if (current.contextTokens != null && current.contextWindowSize != null) {
@@ -98,7 +98,7 @@ object WidgetText {
         if (othersOver.isNotEmpty()) {
             parts += "<br>" + esc(message("widget.context.warnOthers") + " " + message("tooltip.othersHigh", s.yellow))
         }
-        if (overridden) parts += "<hr><i>${esc(message("tooltip.override"))}</i>"
+        if (overridden) parts += "<br><i>${esc(message("tooltip.override"))}</i>"
         return "<html>" + parts.joinToString("") + "</html>"
     }
 
@@ -109,7 +109,6 @@ object WidgetText {
         }
         val percent = w?.usedPercent?.let(::clamp)
         val stale = w != null && updatedAt != null && isStale(updatedAt, now)
-        val title = "<hr>"
         val body = if (w == null || percent == null) {
             esc(message("tooltip.noData"))
         } else {
@@ -128,7 +127,7 @@ object WidgetText {
             staleAge = if (stale) formatAge(Duration.between(updatedAt, now)) else null,
             warnOthers = false,
             notConnected = false,
-            tooltipHtml = "<html>$title$body</html>",
+            tooltipHtml = "<html>$body</html>",
             title = message(titleKey),
         )
     }

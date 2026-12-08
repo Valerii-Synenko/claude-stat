@@ -2,7 +2,19 @@ package io.github.valeriisynenko.claudestat.ui
 
 import com.intellij.ide.ui.UISettings
 import com.intellij.icons.AllIcons
-import com.intellij.openapi.ui.popup.IconButton
+import com.intellij.openapi.actionSystem.ActionToolbar
+import com.intellij.openapi.actionSystem.AnAction
+import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.impl.ActionButton
+import com.intellij.openapi.options.ShowSettingsUtil
+import com.intellij.openapi.project.DumbAwareAction
+import com.intellij.openapi.project.Project
+import io.github.valeriisynenko.claudestat.settings.ClaudeStatConfigurable
+import java.awt.BorderLayout
+import java.awt.FlowLayout
+import javax.swing.Box
+import javax.swing.JPanel
+import javax.swing.SwingConstants
 import com.intellij.openapi.ui.popup.JBPopup
 import io.github.valeriisynenko.claudestat.ClaudeStatBundle
 import com.intellij.openapi.ui.popup.JBPopupFactory
@@ -26,6 +38,10 @@ internal sealed interface Segment {
     data class Text(val text: String, val color: Color? = null) : Segment
     data class Bar(val percent: Int, val color: Color) : Segment
 }
+
+private const val POPUP_PLACE = "StatClaudePopup"
+private val POPUP_BACKGROUND = JBColor.namedColor("Notification.background", JBColor(0xFFFFFF, 0x393B40))
+private val POPUP_FOREGROUND = JBColor.namedColor("Notification.foreground", JBColor(0x000000, 0xDFE1E5))
 
 internal object WidgetColors {
     val BAR_TRACK: Color = JBColor(Color(0xDFE1E5), Color(0x43454A))
@@ -86,13 +102,11 @@ internal class SegmentsComponent : JComponent() {
         if (System.currentTimeMillis() - lastClosedAt < 250) return
         val label = JBLabel(detailsHtml).apply {
             font = JBFont.label().biggerOn(1f)
-            border = JBUI.Borders.empty(2, 12, 10, 12)
+            foreground = POPUP_FOREGROUND
+            border = JBUI.Borders.empty(4, 12, 10, 12)
         }
-        // Same chrome as the status bar's own popups (e.g. Line Separator): titled header, rounded corners.
         val p = JBPopupFactory.getInstance()
-            .createComponentPopupBuilder(label, null)
-            .setTitle(detailsTitle)
-            .setCancelButton(IconButton(ClaudeStatBundle.message("popup.close"), AllIcons.Actions.Close, AllIcons.Actions.CloseHovered))
+            .createComponentPopupBuilder(popupContent(label), null)
             .setRequestFocus(false)
             .setFocusable(false)
             .setCancelOnClickOutside(true)
@@ -115,6 +129,45 @@ internal class SegmentsComponent : JComponent() {
 
     fun closePopup() {
         popup?.cancel()
+    }
+
+    /**
+     * Notification-grey panel with our own header: a bright title centred over the whole popup (a spacer on the left
+     * balances the buttons on the right), then ⚙ (plugin settings) and × (close) with the IDE's standard hover.
+     */
+    private fun popupContent(body: JComponent): JComponent {
+        val settings = object : DumbAwareAction(ClaudeStatBundle.message("popup.settings"), null, AllIcons.General.GearPlain) {
+            override fun actionPerformed(e: AnActionEvent) {
+                closePopup()
+                ShowSettingsUtil.getInstance().showSettingsDialog(null as Project?, ClaudeStatConfigurable::class.java)
+            }
+        }
+        val close = object : DumbAwareAction(ClaudeStatBundle.message("popup.close"), null, AllIcons.Actions.Close) {
+            override fun actionPerformed(e: AnActionEvent) = closePopup()
+        }
+        fun button(a: AnAction) =
+            ActionButton(a, a.templatePresentation.clone(), POPUP_PLACE, ActionToolbar.DEFAULT_MINIMUM_BUTTON_SIZE)
+        val buttons = JPanel(FlowLayout(FlowLayout.RIGHT, 0, 0)).apply {
+            isOpaque = false
+            add(button(settings))
+            add(button(close))
+        }
+        val title = JBLabel(detailsTitle, SwingConstants.CENTER).apply {
+            font = JBFont.label().biggerOn(1f).asBold()
+            foreground = POPUP_FOREGROUND
+        }
+        val header = JPanel(BorderLayout()).apply {
+            isOpaque = false
+            border = JBUI.Borders.empty(6, 8, 0, 6)
+            add(Box.createRigidArea(buttons.preferredSize), BorderLayout.WEST)
+            add(title, BorderLayout.CENTER)
+            add(buttons, BorderLayout.EAST)
+        }
+        return JPanel(BorderLayout()).apply {
+            background = POPUP_BACKGROUND
+            add(header, BorderLayout.NORTH)
+            add(body, BorderLayout.CENTER)
+        }
     }
 
     private fun textFont(): Font {
