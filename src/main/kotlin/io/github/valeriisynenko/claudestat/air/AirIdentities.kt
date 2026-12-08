@@ -33,7 +33,10 @@ object AirIdentities {
         return null
     }
 
-    /** Every Claude session id that Air has registered in this IDE; empty when Air is absent or unreadable. */
+    /**
+     * Claude session ids of sessions Air itself launched (`launchedByAir: true`). Air also registers sessions it merely
+     * observed, such as ones started in the IDE terminal; those are excluded. Empty when Air is absent or unreadable.
+     */
     fun allSessionIds(configDir: Path = PathManager.getConfigDir()): Set<String> {
         val out = HashSet<String>()
         try {
@@ -46,7 +49,9 @@ object AirIdentities {
                         if (!Files.isRegularFile(file)) continue
                         val regs = JsonParser.parseString(Files.readString(file)).asJsonObject.getAsJsonArray("registrations") ?: continue
                         for (r in regs) {
-                            r.asJsonObject.getAsJsonObject("currentAgentIdentity")?.get("sessionId")?.asString
+                            val o = r.asJsonObject
+                            if (o.get("launchedByAir")?.takeIf { it.isJsonPrimitive }?.asBoolean != true) continue
+                            o.getAsJsonObject("currentAgentIdentity")?.get("sessionId")?.asString
                                 ?.takeIf { it.isNotEmpty() }?.let(out::add)
                         }
                     } catch (e: Exception) {

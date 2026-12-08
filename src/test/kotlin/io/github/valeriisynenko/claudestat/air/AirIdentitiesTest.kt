@@ -48,4 +48,16 @@ class AirIdentitiesTest {
     }
 
     @Test fun allSessionIdsEmptyWithoutAir() = assertEquals(emptySet<String>(), AirIdentities.allSessionIds(tmp.root.toPath()))
+
+    @Test fun allSessionIdsSkipsSessionsAirOnlyObserved() {
+        write(
+            "h3",
+            """{"registrations":[
+              {"localSessionId":"local:a","currentAgentIdentity":{"sessionId":"air-1"},"launchedByAir":true},
+              {"localSessionId":"local:b","currentAgentIdentity":{"sessionId":"terminal-1"}},
+              {"localSessionId":"local:c","currentAgentIdentity":{"sessionId":"terminal-2"},"launchedByAir":false}
+            ]}""",
+        )
+        assertEquals(setOf("air-1"), AirIdentities.allSessionIds(tmp.root.toPath()))
+    }
 }
