@@ -1,0 +1,24 @@
+package io.github.valeriisynenko.claudestat.settings
+
+import com.intellij.openapi.util.JDOMUtil
+import com.intellij.util.xmlb.XmlSerializer
+import io.github.valeriisynenko.claudestat.logic.ColorStops
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ClaudeStatSettingsTest {
+    @Test fun defaults() {
+        val s = ClaudeStatSettings()
+        assertEquals(ColorStops(70, 85, 95), s.contextStops)
+        assertEquals(ColorStops(75, 90, 97), s.limitStops)
+    }
+
+    @Test fun oldThresholdKeysAreIgnored() {
+        val xml = JDOMUtil.load("""<State><option name="ctxWarn" value="60"/><option name="limCritical" value="99"/></State>""")
+        val state = XmlSerializer.deserialize(xml, ClaudeStatSettings.State::class.java)
+        val s = ClaudeStatSettings()
+        s.loadState(state)
+        assertEquals(ColorStops(70, 85, 95), s.contextStops)
+        assertEquals(ColorStops(75, 90, 97), s.limitStops)
+    }
+}

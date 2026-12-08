@@ -33,6 +33,22 @@ internal object WidgetColors {
     }
 
     fun bar(s: Severity): Color = text(s) ?: NORMAL_BAR
+
+    private val LIGHT = intArrayOf(0x59A869, 0xE0B84F, 0xE67E22, 0xF75464)
+    private val DARK = intArrayOf(0x5FB870, 0xE5C04A, 0xEB8A35, 0xF07A84)
+
+    /** Colour at a palette position (0 green, 1 yellow, 2 orange, 3 red); light/dark resolved at paint time. */
+    fun at(position: Double): JBColor = JBColor(mix(LIGHT, position), mix(DARK, position))
+
+    private fun mix(stops: IntArray, position: Double): Color {
+        val p = position.coerceIn(0.0, 3.0)
+        val i = minOf(p.toInt(), 2)
+        val t = p - i
+        val a = Color(stops[i])
+        val b = Color(stops[i + 1])
+        fun ch(x: Int, y: Int) = Math.round(x + (y - x) * t).toInt()
+        return Color(ch(a.red, b.red), ch(a.green, b.green), ch(a.blue, b.blue))
+    }
 }
 
 /** Paints a row of text and bar segments; stale → gray italic text. */

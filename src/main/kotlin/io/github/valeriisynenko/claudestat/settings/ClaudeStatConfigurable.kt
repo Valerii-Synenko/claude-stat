@@ -10,21 +10,31 @@ import com.intellij.openapi.ui.Messages
 import com.intellij.ui.dsl.builder.COLUMNS_SHORT
 import com.intellij.ui.dsl.builder.bindIntText
 import com.intellij.ui.dsl.builder.columns
+import com.intellij.ui.dsl.builder.Panel
 import com.intellij.ui.dsl.builder.panel
+import javax.swing.Icon
+import java.awt.Component
+import java.awt.Graphics
 import com.intellij.ui.components.JBLabel
 import io.github.valeriisynenko.claudestat.ClaudeStatBundle
 import io.github.valeriisynenko.claudestat.bridge.BridgeInstaller
 import io.github.valeriisynenko.claudestat.bridge.BridgeStatus
 import io.github.valeriisynenko.claudestat.bridge.SettingsJsonPatcher
 import io.github.valeriisynenko.claudestat.data.ClaudePaths
+import io.github.valeriisynenko.claudestat.logic.ColorStops
+import io.github.valeriisynenko.claudestat.ui.WidgetColors
 import io.github.valeriisynenko.claudestat.ui.ProjectSessionTracker
 import javax.swing.JButton
 
 class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : Configurable {
-    private var ctxWarn = 0
-    private var ctxCritical = 0
-    private var limWarn = 0
-    private var limCritical = 0
+    private var ctxYellow = 0
+    private var ctxOrange = 0
+    private var ctxRed = 0
+    private var limYellow = 0
+    private var limOrange = 0
+    private var limRed = 0
+    private val ctxPreview = GradientPreview { ColorStops(ctxYellow, ctxOrange, ctxRed) }
+    private val limPreview = GradientPreview { ColorStops(limYellow, limOrange, limRed) }
     private var panel: DialogPanel? = null
     private val statusLabel = JBLabel()
     private val actionButton = JButton()
@@ -35,11 +45,15 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
 
     private fun loadFromSettings() {
         val s = ClaudeStatSettings.getInstance().state
-        ctxWarn = s.ctxWarn
-        ctxCritical = s.ctxCritical
-        limWarn = s.limWarn
-        limCritical = s.limCritical
+        ctxYellow = s.ctxYellow
+        ctxOrange = s.ctxOrange
+        ctxRed = s.ctxRed
+        limYellow = s.limYellow
+        limOrange = s.limOrange
+        limRed = s.limRed
     }
+
+    private fun local() = ColorStops(ctxYellow, ctxOrange, ctxRed) to ColorStops(limYellow, limOrange, limRed)
 
     override fun createComponent() = run {
         loadFromSettings()
@@ -49,53 +63,89 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
         keepButton.addActionListener { runBridgeOp(disconnect = true) }
         panel {
             group(ClaudeStatBundle.message("settings.group.context")) {
-                thresholdRow(::ctxWarn, ::ctxCritical)
+                row { comment(ClaudeStatBundle.message("settings.hint.context")) }
+                stopRows(::ctxYellow, ::ctxOrange, ::ctxRed, ctxPreview)
             }
             group(ClaudeStatBundle.message("settings.group.limits")) {
-                thresholdRow(::limWarn, ::limCritical)
+                row { comment(ClaudeStatBundle.message("settings.hint.limits")) }
+                stopRows(::limYellow, ::limOrange, ::limRed, limPreview)
             }
             group(ClaudeStatBundle.message("settings.group.bridge")) {
                 row {
                     cell(statusLabel)
+                }
+                row {
                     cell(actionButton)
                     cell(keepButton)
                 }
+                row { comment(ClaudeStatBundle.message("settings.hint.hide")) }
             }
         }.also { panel = it }
     }
 
-    private fun com.intellij.ui.dsl.builder.Panel.thresholdRow(
-        warn: kotlin.reflect.KMutableProperty0<Int>,
-        critical: kotlin.reflect.KMutableProperty0<Int>,
+    private fun Panel.stopRows(
+        yellow: kotlin.reflect.KMutableProperty0<Int>,
+        orange: kotlin.reflect.KMutableProperty0<Int>,
+        red: kotlin.reflect.KMutableProperty0<Int>,
+        preview: GradientPreview,
     ) {
-        row(ClaudeStatBundle.message("settings.warn")) {
-            intTextField(1..100).columns(COLUMNS_SHORT).bindIntText(warn)
+        for ((key, prop, position) in listOf(
+            Triple("settings.yellowFrom", yellow, 1.0),
+            Triple("settings.orangeFrom", orange, 2.0),
+            Triple("settings.redFrom", red, 3.0),
+        )) {
+            row(ClaudeStatBundle.message(key)) {
+                icon(DotIcon(position))
+                intTextField(1..100).columns(COLUMNS_SHORT).bindIntText(prop)
+                    .onChanged { runCatching { prop.set(it.text.trim().toInt()) }; preview.repaint() }
+                label("%")
+            }
         }
-        row(ClaudeStatBundle.message("settings.critical")) {
-            intTextField(1..100).columns(COLUMNS_SHORT).bindIntText(critical)
+        row(ClaudeStatBundle.message("settings.preview")) { cell(preview) }
+    }
+
+    /** A small filled circle in the palette colour, used as a legend next to each stop. */
+    private class DotIcon(private val position: Double) : Icon {
+        override fun getIconWidth() = 10
+        override fun getIconHeight() = 10
+        override fun paintIcon(c: Component?, g: Graphics, x: Int, y: Int) {
+            val g2 = g.create() as java.awt.Graphics2D
+            try {
+                g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
+                g2.color = WidgetColors.at(position)
+                g2.fillOval(x, y, 10, 10)
+            } finally {
+                g2.dispose()
+            }
         }
     }
 
     override fun isModified(): Boolean {
         panel?.apply()
-        val s = ClaudeStatSettings.getInstance().state
-        return ctxWarn != s.ctxWarn || ctxCritical != s.ctxCritical || limWarn != s.limWarn || limCritical != s.limCritical
+        val s = ClaudeStatSettings.getInstance()
+        val (ctx, lim) = local()
+        return ctx != s.contextStops || lim != s.limitStops
     }
 
     @Throws(ConfigurationException::class)
     override fun apply() {
         panel?.apply()
-        for (v in listOf(ctxWarn, ctxCritical, limWarn, limCritical)) {
-            if (v !in 1..100) throw ConfigurationException(ClaudeStatBundle.message("settings.error.range"))
-        }
-        if (ctxWarn >= ctxCritical || limWarn >= limCritical) {
-            throw ConfigurationException(ClaudeStatBundle.message("settings.error.order"))
+        val (ctx, lim) = local()
+        for (stops in listOf(ctx, lim)) {
+            if (listOf(stops.yellow, stops.orange, stops.red).any { it !in 1..100 }) {
+                throw ConfigurationException(ClaudeStatBundle.message("settings.error.range"))
+            }
+            if (!(stops.yellow < stops.orange && stops.orange < stops.red)) {
+                throw ConfigurationException(ClaudeStatBundle.message("settings.error.order"))
+            }
         }
         val s = ClaudeStatSettings.getInstance().state
-        s.ctxWarn = ctxWarn
-        s.ctxCritical = ctxCritical
-        s.limWarn = limWarn
-        s.limCritical = limCritical
+        s.ctxYellow = ctx.yellow
+        s.ctxOrange = ctx.orange
+        s.ctxRed = ctx.red
+        s.limYellow = lim.yellow
+        s.limOrange = lim.orange
+        s.limRed = lim.red
         ProjectSessionTracker.refreshAll()
     }
 
@@ -109,11 +159,9 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
     }
 
     /** Test hook: sets the local copy and syncs the UI from it. */
-    internal fun setThresholds(ctxWarn: Int, ctxCritical: Int, limWarn: Int, limCritical: Int) {
-        this.ctxWarn = ctxWarn
-        this.ctxCritical = ctxCritical
-        this.limWarn = limWarn
-        this.limCritical = limCritical
+    internal fun setStops(ctx: ColorStops, lim: ColorStops) {
+        ctxYellow = ctx.yellow; ctxOrange = ctx.orange; ctxRed = ctx.red
+        limYellow = lim.yellow; limOrange = lim.orange; limRed = lim.red
         panel?.reset()
     }
 
@@ -131,6 +179,11 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
             BridgeStatus.REPLACED_EXTERNALLY -> "settings.status.replaced" to "settings.connect"
         }
         statusLabel.text = ClaudeStatBundle.message(labelKey)
+        statusLabel.icon = when (status) {
+            BridgeStatus.CONNECTED -> DotIcon(0.0)
+            BridgeStatus.REPLACED_EXTERNALLY -> DotIcon(1.0)
+            BridgeStatus.NOT_CONNECTED -> null
+        }
         actionButton.text = ClaudeStatBundle.message(buttonKey)
         actionButton.isEnabled = true
         // "Keep my statusLine": accept the user's replacement and forget our saved original.

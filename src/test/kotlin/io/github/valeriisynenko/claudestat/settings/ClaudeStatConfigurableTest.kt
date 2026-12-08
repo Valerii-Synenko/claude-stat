@@ -3,7 +3,7 @@ package io.github.valeriisynenko.claudestat.settings
 import com.intellij.openapi.options.ConfigurationException
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import io.github.valeriisynenko.claudestat.data.ClaudePaths
-import io.github.valeriisynenko.claudestat.logic.Thresholds
+import io.github.valeriisynenko.claudestat.logic.ColorStops
 import java.nio.file.Files
 
 class ClaudeStatConfigurableTest : BasePlatformTestCase() {
@@ -12,34 +12,40 @@ class ClaudeStatConfigurableTest : BasePlatformTestCase() {
         return ClaudeStatConfigurable(ClaudePaths(emptyMap(), home))
     }
 
-    fun testApplyWritesValidThresholds() {
+    fun testApplyWritesValidStops() {
         val c = configurable()
         c.createComponent()
-        c.setThresholds(ctxWarn = 60, ctxCritical = 80, limWarn = 50, limCritical = 95)
+        c.setStops(ColorStops(60, 80, 90), ColorStops(70, 85, 95))
         assertTrue(c.isModified)
         c.apply()
         val s = ClaudeStatSettings.getInstance()
-        assertEquals(Thresholds(60, 80), s.contextThresholds)
-        assertEquals(Thresholds(50, 95), s.limitThresholds)
+        assertEquals(ColorStops(60, 80, 90), s.contextStops)
+        assertEquals(ColorStops(70, 85, 95), s.limitStops)
         c.disposeUIResources()
     }
 
-    fun testApplyRejectsWarnNotBelowCriticalAndSavesNothing() {
+    private fun assertRejected(ctx: ColorStops, lim: ColorStops) {
         val s = ClaudeStatSettings.getInstance()
-        val beforeCtx = s.contextThresholds
-        val beforeLim = s.limitThresholds
+        val beforeCtx = s.contextStops
+        val beforeLim = s.limitStops
         val c = configurable()
         c.createComponent()
-        c.setThresholds(ctxWarn = 40, ctxCritical = 50, limWarn = 90, limCritical = 90)
+        c.setStops(ctx, lim)
         try {
             c.apply()
             fail("expected ConfigurationException")
         } catch (_: ConfigurationException) {
         }
-        assertEquals(beforeCtx, s.contextThresholds)
-        assertEquals(beforeLim, s.limitThresholds)
+        assertEquals(beforeCtx, s.contextStops)
+        assertEquals(beforeLim, s.limitStops)
         c.disposeUIResources()
     }
+
+    fun testApplyRejectsOutOfOrderStops() = assertRejected(ColorStops(85, 80, 95), ColorStops(75, 90, 97))
+
+    fun testApplyRejectsEqualStops() = assertRejected(ColorStops(70, 85, 95), ColorStops(90, 90, 97))
+
+    fun testApplyRejectsOutOfRange() = assertRejected(ColorStops(0, 50, 60), ColorStops(75, 90, 97))
 
     fun testReplacedExternallyOffersReconnectAndKeep() {
         val home = Files.createTempDirectory("claude-stat-settings")
