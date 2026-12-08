@@ -32,12 +32,10 @@ import javax.swing.JButton
 class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : Configurable {
     private var showBar = true
     private var showPercent = true
-    private var rowSession = true
     private var rowFull = true
     private var rowTokens = true
     private var rowModel = true
     private var rowCost = true
-    private var rowUpdated = true
     private var ctxYellow = 0
     private var ctxOrange = 0
     private var ctxRed = 0
@@ -75,12 +73,12 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
     }
 
     private fun setLocalRows(r: ContextRows) {
-        rowSession = r.session; rowFull = r.full; rowTokens = r.tokens
-        rowModel = r.model; rowCost = r.cost; rowUpdated = r.updated
+        rowFull = r.full; rowTokens = r.tokens
+        rowModel = r.model; rowCost = r.cost
     }
 
     private fun localDisplay() = BarDisplay(showBar, showPercent)
-    private fun localRows() = ContextRows(rowSession, rowFull, rowTokens, rowModel, rowCost, rowUpdated)
+    private fun localRows() = ContextRows(rowFull, rowTokens, rowModel, rowCost)
 
     private fun local() = ColorStops(ctxYellow, ctxOrange, ctxRed) to ColorStops(limYellow, limOrange, limRed)
 
@@ -105,12 +103,10 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
                 row { checkBox(ClaudeStatBundle.message("settings.showPercent")).bindSelected(::showPercent) }
             }
             group(ClaudeStatBundle.message("settings.group.contextDetails")) {
-                row { checkBox(ClaudeStatBundle.message("settings.row.session")).bindSelected(::rowSession) }
                 row { checkBox(ClaudeStatBundle.message("tooltip.full")).bindSelected(::rowFull) }
                 row { checkBox(ClaudeStatBundle.message("tooltip.tokens")).bindSelected(::rowTokens) }
                 row { checkBox(ClaudeStatBundle.message("tooltip.model")).bindSelected(::rowModel) }
                 row { checkBox(ClaudeStatBundle.message("tooltip.cost")).bindSelected(::rowCost) }
-                row { checkBox(ClaudeStatBundle.message("tooltip.updated.label")).bindSelected(::rowUpdated) }
             }
             group(ClaudeStatBundle.message("settings.group.bridge")) {
                 row {
@@ -191,12 +187,10 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
         val s = ClaudeStatSettings.getInstance().state
         s.showBar = showBar
         s.showPercent = showPercent
-        s.ctxShowSession = rowSession
         s.ctxShowFull = rowFull
         s.ctxShowTokens = rowTokens
         s.ctxShowModel = rowModel
         s.ctxShowCost = rowCost
-        s.ctxShowUpdated = rowUpdated
         s.ctxYellow = ctx.yellow
         s.ctxOrange = ctx.orange
         s.ctxRed = ctx.red

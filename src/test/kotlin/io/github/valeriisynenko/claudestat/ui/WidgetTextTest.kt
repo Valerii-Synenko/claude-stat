@@ -164,14 +164,16 @@ class WidgetTextTest {
 
     @Test fun noCostRowWithoutCost() = assertFalse(context(withCost("a", null)).tooltipHtml.contains("Cost"))
 
-    @Test fun rowsCanBeHidden() {
-        val rows = ContextRows(session = false, full = false, tokens = false, model = false, cost = false, updated = false)
+    @Test fun optionalRowsCanBeHiddenButSessionAndUpdatedStay() {
+        val rows = ContextRows(full = false, tokens = false, model = false, cost = false)
         val tip = context(withCost("a", 1.0), rows = rows).tooltipHtml
-        for (hidden in listOf(">S<", "Full", "Tokens", "Model", "Cost", "Updated")) assertFalse("$hidden in $tip", tip.contains(hidden))
+        for (hidden in listOf("Full", "Tokens", "Model", "Cost")) assertFalse("$hidden in $tip", tip.contains(hidden))
+        assertTrue(tip, tip.contains(">S<"))
+        assertTrue(tip, tip.contains("Updated"))
     }
 
     @Test fun staleNoteStaysEvenWhenRowsHidden() {
-        val rows = ContextRows(session = false, full = false, tokens = false, model = false, cost = false, updated = false)
+        val rows = ContextRows(full = false, tokens = false, model = false, cost = false)
         val tip = context(snap("a", 42, at = now.minus(Duration.ofHours(2))), rows = rows).tooltipHtml
         assertTrue(tip, tip.contains("data may be outdated"))
     }

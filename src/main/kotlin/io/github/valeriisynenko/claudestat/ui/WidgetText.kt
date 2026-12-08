@@ -85,7 +85,7 @@ object WidgetText {
         if (current == null) {
             parts += esc(message("tooltip.noSession"))
         } else {
-            if (show.session) parts += "<center>${esc(displayName(current, now))}</center><br>"
+            parts += "<center>${esc(displayName(current, now))}</center><br>"
             val rows = ArrayList<Pair<String, String>>()
             if (show.full) {
                 rows += message("tooltip.full") to (percent?.let { dot(colorPosition(it, s)) + esc("$it%") } ?: esc(message("widget.context.none")))
@@ -95,7 +95,7 @@ object WidgetText {
             }
             if (show.model) current.modelName?.takeIf { it.isNotBlank() }?.let { rows += message("tooltip.model") to esc(it) }
             if (show.cost) current.costUsd?.let { rows += message("tooltip.cost") to esc(cost(it)) }
-            if (show.updated) rows += message("tooltip.updated.label") to esc(ago(current.updatedAt, now))
+            rows += message("tooltip.updated.label") to esc(ago(current.updatedAt, now))
             if (rows.isNotEmpty()) parts += table(rows)
             if (percent == null) parts += "<br><i>${esc(message("tooltip.waiting"))}</i>"
             if (isStale(current.updatedAt, now)) parts += "<br><i>${esc(staleNote(current.updatedAt, now))}</i>"
