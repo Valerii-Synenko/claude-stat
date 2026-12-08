@@ -11,7 +11,11 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.ToolWindowManager
-import com.intellij.openapi.wm.ex.ToolWindowManagerListener
+import java.awt.Component
+import java.awt.KeyboardFocusManager
+import java.beans.PropertyChangeListener
+import javax.swing.SwingUtilities
+import kotlinx.coroutines.job
 import io.github.valeriisynenko.claudestat.air.AirIdentities
 import io.github.valeriisynenko.claudestat.air.AirSessionResolver
 import io.github.valeriisynenko.claudestat.bridge.BridgeInstaller
@@ -73,14 +77,15 @@ class ProjectSessionTracker(private val project: Project, private val cs: Corout
                 }
             },
         )
-        project.messageBus.connect(cs).subscribe(
-            ToolWindowManagerListener.TOPIC,
-            object : ToolWindowManagerListener {
-                override fun stateChanged(toolWindowManager: ToolWindowManager) {
-                    terminalFocused.value = toolWindowManager.activeToolWindowId == TERMINAL_TOOL_WINDOW_ID
-                }
-            },
-        )
+        // Tool-window state events don't fire when you merely click into the Terminal, so watch keyboard focus itself.
+        val focusListener = PropertyChangeListener { e ->
+            val owner = e.newValue as? Component ?: return@PropertyChangeListener
+            val terminal = ToolWindowManager.getInstance(project).getToolWindow(TERMINAL_TOOL_WINDOW_ID)?.component
+            terminalFocused.value = terminal != null && SwingUtilities.isDescendingFrom(owner, terminal)
+        }
+        val kfm = KeyboardFocusManager.getCurrentKeyboardFocusManager()
+        kfm.addPropertyChangeListener("permanentFocusOwner", focusListener)
+        cs.coroutineContext.job.invokeOnCompletion { kfm.removePropertyChangeListener("permanentFocusOwner", focusListener) }
         cs.launch(Dispatchers.EDT) {
             if (selectedFile.value == null) {
                 selectedFile.value = FileEditorManager.getInstance(project).selectedEditor?.file
