@@ -77,7 +77,7 @@ object WidgetText {
         if (current == null) {
             parts += "<center><b>$title</b></center><hr>" + esc(message("tooltip.noSession"))
         } else {
-            parts += "<center><b>$title</b><br>${esc(displayName(current, now))}</center><hr>"
+            parts += "<center><b>$title</b></center><hr><center>${esc(displayName(current, now))}</center><br>"
             val rows = ArrayList<Pair<String, String>>()
             rows += message("tooltip.full") to (percent?.let { dot(colorPosition(it, s)) + esc("$it%") } ?: esc(message("widget.context.none")))
             if (current.contextTokens != null && current.contextWindowSize != null) {

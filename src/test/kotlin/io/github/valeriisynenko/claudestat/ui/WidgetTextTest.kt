@@ -89,7 +89,7 @@ class WidgetTextTest {
 
     @Test fun titleIsCenteredAndFollowedBySeparator() {
         val tip = context(snap("a", 42, name = "Тест.")).tooltipHtml
-        assertTrue(tip, Regex("<center><b>Context Window Usage</b><br>Тест\\.</center><hr>").containsMatchIn(tip))
+        assertTrue(tip, Regex("<center><b>Context Window Usage</b></center><hr><center>Тест\\.</center>").containsMatchIn(tip))
     }
 
     @Test fun limitTitleIsCenteredAndFollowedBySeparator() {

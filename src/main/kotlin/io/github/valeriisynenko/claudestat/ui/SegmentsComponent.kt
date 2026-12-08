@@ -58,13 +58,19 @@ internal class SegmentsComponent : JComponent() {
     private var popup: JBPopup? = null
     private var popupLabel: JBLabel? = null
     private var lastClosedAt = 0L
+    private val popupGap get() = JBUI.scale(6)
 
     fun update(segments: List<Segment>, stale: Boolean, tooltipHtml: String) {
         this.segments = segments
         this.stale = stale
         detailsHtml = tooltipHtml
         popupLabel?.text = tooltipHtml
-        popup?.takeIf { it.isVisible }?.let { it.size = it.content.preferredSize }
+        popup?.takeIf { it.isVisible }?.let { p ->
+            // Content changed while open: resize and re-anchor so the popup stays centred just above the widget.
+            val size = p.content.preferredSize
+            p.size = size
+            p.setLocation(RelativePoint(this, PopupPlacement.above(width, size, popupGap)).screenPoint)
+        }
         revalidate()
         repaint()
     }
@@ -75,8 +81,8 @@ internal class SegmentsComponent : JComponent() {
         // The click that closed the popup via "click outside" must not immediately reopen it.
         if (System.currentTimeMillis() - lastClosedAt < 250) return
         val label = JBLabel(detailsHtml).apply {
-            font = JBFont.label().biggerOn(2f)
-            border = JBUI.Borders.empty(10, 14)
+            font = JBFont.label().biggerOn(4f)
+            border = JBUI.Borders.empty(14, 18)
         }
         val p = JBPopupFactory.getInstance()
             .createComponentPopupBuilder(label, null)
@@ -93,7 +99,7 @@ internal class SegmentsComponent : JComponent() {
         })
         popup = p
         popupLabel = label
-        p.show(RelativePoint(this, PopupPlacement.above(width, label.preferredSize, JBUI.scale(6))))
+        p.show(RelativePoint(this, PopupPlacement.above(width, label.preferredSize, popupGap)))
     }
 
     fun closePopup() {
