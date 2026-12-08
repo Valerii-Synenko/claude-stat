@@ -74,11 +74,11 @@ object WidgetText {
         overridden: Boolean,
     ): String {
         val parts = ArrayList<String>()
+        val title = "<b>${esc(message("tooltip.context.title"))}</b><br>"
         if (current == null) {
-            parts += "<b>${esc(message("tooltip.context.title"))}</b><br>${esc(message("tooltip.noSession"))}"
+            parts += title + esc(message("tooltip.noSession"))
         } else {
-            val name = current.sessionName?.takeIf { it.isNotBlank() } ?: current.sessionId.take(8)
-            parts += "<b>${esc(message("tooltip.context.header", name))}</b>"
+            parts += title + esc(displayName(current, now))
             val rows = ArrayList<Pair<String, String>>()
             rows += message("tooltip.full") to (percent?.let { dot(colorPosition(it, s)) + esc("$it%") } ?: esc(message("widget.context.none")))
             if (current.contextTokens != null && current.contextWindowSize != null) {
@@ -87,16 +87,17 @@ object WidgetText {
             current.modelName?.takeIf { it.isNotBlank() }?.let { rows += message("tooltip.model") to esc(it) }
             rows += message("tooltip.updated.label") to esc(ago(current.updatedAt, now))
             parts += table(rows)
+            if (percent == null) parts += "<br><i>${esc(message("tooltip.waiting"))}</i>"
+            if (isStale(current.updatedAt, now)) parts += "<br><i>${esc(staleNote(current.updatedAt, now))}</i>"
         }
-        if (others.isNotEmpty()) {
+        val shownOthers = others.filter { it.contextPercent != null }.take(MAX_OTHERS)
+        if (shownOthers.isNotEmpty()) {
             val overIds = othersOver.mapTo(HashSet()) { it.sessionId }
-            val rows = others.take(MAX_OTHERS).mapIndexed { i, o ->
+            val lines = shownOthers.joinToString("<br>") { o ->
                 val mark = if (o.sessionId in overIds) esc(message("widget.context.warnOthers")) + " " else ""
-                val pct = o.contextPercent?.let { "${clamp(it)}%" } ?: message("widget.context.none")
-                val name = o.sessionName?.takeIf { it.isNotBlank() } ?: o.sessionId.take(8)
-                (if (i == 0) message("tooltip.others.header") else "") to (mark + esc("$name — $pct"))
+                mark + esc("${displayName(o, now)} — ${clamp(o.contextPercent!!)}%")
             }
-            parts += "<hr>" + table(rows)
+            parts += "<hr><b>${esc(message("tooltip.others.header"))}</b><br>$lines"
         }
         if (overridden) parts += "<hr><i>${esc(message("tooltip.override"))}</i>"
         return "<html>" + parts.joinToString("") + "</html>"
@@ -117,7 +118,7 @@ object WidgetText {
             rows += message("tooltip.used") to dot(colorPosition(percent, s)) + esc("$percent%")
             rows += message("tooltip.resets") to esc(message("tooltip.resets.value", resetsIn(Duration.between(now, w.resetsAt))))
             updatedAt?.let { rows += message("tooltip.updated.label") to esc(ago(it, now)) }
-            table(rows)
+            table(rows) + if (stale) "<br><i>${esc(staleNote(updatedAt!!, now))}</i>" else ""
         }
         return IndicatorView(
             label = message(labelKey),
@@ -132,6 +133,13 @@ object WidgetText {
         )
     }
 
+    /** Session name, or "Unnamed session · 5 min ago" when Claude Code reported none. */
+    private fun displayName(snap: SessionSnapshot, now: Instant): String =
+        snap.sessionName?.takeIf { it.isNotBlank() }
+            ?: message("tooltip.unnamed", resetsIn(Duration.between(snap.updatedAt, now)))
+
+    private fun staleNote(t: Instant, now: Instant): String = message("tooltip.stale", resetsIn(Duration.between(t, now)))
+
     private fun ago(t: Instant, now: Instant): String = message("tooltip.updated.value", resetsIn(Duration.between(t, now)))
 
     private fun dot(position: Double): String =
@@ -141,7 +149,7 @@ object WidgetText {
     private fun table(rows: List<Pair<String, String>>): String {
         val muted = ColorUtil.toHex(UIUtil.getContextHelpForeground())
         return "<table cellpadding='0' cellspacing='0'>" + rows.joinToString("") { (k, v) ->
-            "<tr><td valign='top'><font color='#$muted'>${esc(k)}</font>&nbsp;&nbsp;&nbsp;&nbsp;</td><td>$v</td></tr>"
+            "<tr><td valign='top' nowrap><font color='#$muted'>${esc(k)}</font>&nbsp;&nbsp;&nbsp;&nbsp;</td><td>$v</td></tr>"
         } + "</table>"
     }
 

@@ -86,4 +86,20 @@ class SessionSelectorTest {
             SessionSelector.overThreshold(SessionSelector.othersAmong(mine, cur), 70, now),
         )
     }
+
+    @Test fun fallbackPrefersNewestSessionWithData() {
+        val withData = snap("old", pct = 40, at = now.minusSeconds(600))
+        val empty = snap("new", pct = null, at = now)
+        assertEquals("old", SessionSelector.selectAmong(listOf(withData, empty), null)?.sessionId)
+    }
+
+    @Test fun fallbackUsesEmptySessionWhenNothingElse() {
+        assertEquals("new", SessionSelector.selectAmong(listOf(snap("new", pct = null)), null)?.sessionId)
+    }
+
+    @Test fun preferredEmptySessionStillWins() {
+        val withData = snap("old", pct = 40, at = now.minusSeconds(600))
+        val empty = snap("new", pct = null, at = now)
+        assertEquals("new", SessionSelector.selectAmong(listOf(withData, empty), "new")?.sessionId)
+    }
 }

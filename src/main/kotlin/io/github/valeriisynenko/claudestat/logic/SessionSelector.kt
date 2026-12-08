@@ -54,7 +54,8 @@ object SessionSelector {
         if (preferredSessionId != null) {
             mine.firstOrNull { it.sessionId == preferredSessionId }?.let { return it }
         }
-        return mine.maxByOrNull { it.updatedAt }
+        // Without an explicit choice, prefer a session that has already reported usage over a fresh empty one.
+        return mine.filter { it.contextPercent != null }.maxByOrNull { it.updatedAt } ?: mine.maxByOrNull { it.updatedAt }
     }
 
     fun othersOverThreshold(

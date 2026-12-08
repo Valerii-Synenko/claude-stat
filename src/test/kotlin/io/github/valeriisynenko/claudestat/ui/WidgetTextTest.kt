@@ -74,10 +74,38 @@ class WidgetTextTest {
         assertTrue(v.tooltipHtml, v.tooltipHtml.contains("91%"))
     }
 
-    @Test fun staleShowsAge() {
+    @Test fun staleShowsAgeAndExplains() {
         val v = context(snap("a", 42, at = now.minus(Duration.ofHours(2))))
         assertTrue(v.stale)
         assertEquals("2h", v.staleAge)
+        assertTrue(v.tooltipHtml, v.tooltipHtml.contains("Last reply 2 h 0 min ago"))
+        assertTrue(v.tooltipHtml, v.tooltipHtml.contains("data may be outdated"))
+    }
+
+    @Test fun staleSuffixReadsAgo() =
+        assertEquals("2h ago", io.github.valeriisynenko.claudestat.ClaudeStatBundle.message("widget.stale.suffix", "2h"))
+
+    @Test fun waitingForFirstReply() {
+        val tip = context(snap("a", null)).tooltipHtml
+        assertTrue(tip, tip.contains("Waiting for Claude"))
+    }
+
+    @Test fun titleAndSessionNameOnSeparateLines() {
+        val tip = context(snap("a", 42, name = "Тест.")).tooltipHtml
+        assertTrue(tip, tip.contains("Context Window Usage</b><br>"))
+        assertTrue(tip, tip.contains("Тест."))
+    }
+
+    @Test fun keysDoNotWrap() = assertTrue(context(snap("a", 42)).tooltipHtml.contains("nowrap"))
+
+    @Test fun othersWithoutDataAreHiddenAndUnnamedAreLabelled() {
+        val noData = snap("aaaaaaaa", null, name = null)
+        val unnamed = snap("bbbbbbbb", 12, name = null, at = now.minus(Duration.ofMinutes(5)))
+        val tip = context(snap("a", 42), listOf(noData, unnamed)).tooltipHtml
+        assertFalse(tip, tip.contains("aaaaaaaa"))
+        assertFalse(tip, tip.contains("bbbbbbbb"))
+        assertTrue(tip, tip.contains("Unnamed session · 5 min ago — 12%"))
+        assertTrue(tip, tip.contains("<b>Other sessions</b>"))
     }
 
     @Test fun notConnected() = assertTrue(context(null, bridge = BridgeStatus.NOT_CONNECTED).notConnected)
