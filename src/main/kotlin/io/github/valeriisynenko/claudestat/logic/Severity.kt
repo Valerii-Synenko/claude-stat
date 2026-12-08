@@ -3,17 +3,6 @@ package io.github.valeriisynenko.claudestat.logic
 import java.time.Duration
 import java.time.Instant
 
-enum class Severity { NORMAL, WARNING, CRITICAL }
-
-data class Thresholds(val warn: Int, val critical: Int)
-
-fun severityOf(percent: Int?, t: Thresholds): Severity = when {
-    percent == null -> Severity.NORMAL
-    percent >= t.critical -> Severity.CRITICAL
-    percent >= t.warn -> Severity.WARNING
-    else -> Severity.NORMAL
-}
-
 /** Percent values at which the bar reaches yellow, orange and red. */
 data class ColorStops(val yellow: Int, val orange: Int, val red: Int)
 

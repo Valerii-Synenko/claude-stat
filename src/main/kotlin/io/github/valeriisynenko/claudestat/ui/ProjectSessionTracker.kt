@@ -43,13 +43,17 @@ import java.time.Instant
 @Service(Service.Level.PROJECT)
 class ProjectSessionTracker(private val project: Project, private val cs: CoroutineScope) {
     private val _context = MutableStateFlow(
-        WidgetText.context(null, emptyList(), emptyList(), ClaudeStatSettings.getInstance().contextThresholds, Instant.now(), BridgeStatus.CONNECTED, false),
+        WidgetText.context(null, emptyList(), emptyList(), ClaudeStatSettings.getInstance().contextStops, Instant.now(), BridgeStatus.CONNECTED, false),
     )
-    private val _limits = MutableStateFlow(
-        WidgetText.limits(LimitsResolver.resolve(emptyList(), Instant.now()), ClaudeStatSettings.getInstance().limitThresholds, Instant.now()),
+    private val _fiveHour = MutableStateFlow(
+        WidgetText.limit(LimitKind.FIVE_HOUR, null, null, ClaudeStatSettings.getInstance().limitStops, Instant.now()),
     )
-    val context: StateFlow<ContextView> = _context
-    val limits: StateFlow<LimitsView> = _limits
+    private val _sevenDay = MutableStateFlow(
+        WidgetText.limit(LimitKind.SEVEN_DAY, null, null, ClaudeStatSettings.getInstance().limitStops, Instant.now()),
+    )
+    val context: StateFlow<IndicatorView> = _context
+    val fiveHour: StateFlow<IndicatorView> = _fiveHour
+    val sevenDay: StateFlow<IndicatorView> = _sevenDay
 
     /** Selected editor file, captured on the EDT by the listener; read by the recompute coroutine. */
     private val selectedFile = MutableStateFlow<VirtualFile?>(null)
@@ -101,7 +105,8 @@ class ProjectSessionTracker(private val project: Project, private val cs: Corout
     private fun recompute(snapshots: Map<String, SessionSnapshot>, file: VirtualFile?) {
         val now = Instant.now()
         val settings = ClaudeStatSettings.getInstance()
-        val ctxT = settings.contextThresholds
+        val ctxS = settings.contextStops
+        val limS = settings.limitStops
         val all = snapshots.values
         val root = projectRoot()
 
@@ -121,10 +126,12 @@ class ProjectSessionTracker(private val project: Project, private val cs: Corout
         val current = SessionSelector.selectAmong(mine, preferred)
         val others = SessionSelector.othersAmong(mine, current)
             .filter { Duration.between(it.updatedAt, now) <= OTHER_SESSION_WINDOW }
-        val over = SessionSelector.overThreshold(others, ctxT.warn, now)
+        val over = SessionSelector.overThreshold(others, ctxS.yellow, now)
 
-        _context.value = WidgetText.context(current, others, over, ctxT, now, bridge, overridden)
-        _limits.value = WidgetText.limits(LimitsResolver.resolve(all, now), settings.limitThresholds, now)
+        _context.value = WidgetText.context(current, others, over, ctxS, now, bridge, overridden)
+        val limits = LimitsResolver.resolve(all, now)
+        _fiveHour.value = WidgetText.limit(LimitKind.FIVE_HOUR, limits.fiveHour, limits.updatedAt, limS, now)
+        _sevenDay.value = WidgetText.limit(LimitKind.SEVEN_DAY, limits.sevenDay, limits.updatedAt, limS, now)
     }
 
     private fun projectRoot(): Path? = try {

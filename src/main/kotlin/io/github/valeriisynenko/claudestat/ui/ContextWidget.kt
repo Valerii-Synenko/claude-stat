@@ -25,7 +25,7 @@ const val CONTEXT_WIDGET_ID = "ClaudeStat.Context"
 class ContextWidget(private val project: Project) : CustomStatusBarWidget {
     private val component = SegmentsComponent()
     private var job: Job? = null
-    private var view: ContextView? = null
+    private var view: IndicatorView? = null
     private val connecting = AtomicBoolean(false)
 
     override fun ID(): String = CONTEXT_WIDGET_ID
@@ -42,20 +42,10 @@ class ContextWidget(private val project: Project) : CustomStatusBarWidget {
         job = tracker.collectOnEdt(tracker.context, ::render)
     }
 
-    private fun render(v: ContextView) {
+    private fun render(v: IndicatorView) {
         view = v
-        val label = ClaudeStatBundle.message("widget.context.label")
-        val segments = ArrayList<Segment>()
-        if (v.notConnected || v.percent == null) {
-            segments += Segment.Text(v.text)
-        } else {
-            segments += Segment.Text(label)
-            segments += Segment.Bar(v.percent, WidgetColors.bar(v.severity))
-            segments += Segment.Text(v.text.removePrefix(label).trim(), WidgetColors.text(v.severity))
-        }
-        if (v.warnOthers) segments += Segment.Text(ClaudeStatBundle.message("widget.context.warnOthers"), WidgetColors.WARNING)
         component.cursor = if (v.notConnected) Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) else Cursor.getDefaultCursor()
-        component.update(segments, v.stale, v.tooltipHtml)
+        component.update(segmentsOf(v), v.stale, v.tooltipHtml)
     }
 
     private fun connect() {

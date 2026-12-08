@@ -5,7 +5,6 @@ import com.intellij.ui.JBColor
 import com.intellij.util.ui.JBFont
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
-import io.github.valeriisynenko.claudestat.logic.Severity
 import java.awt.Color
 import java.awt.Dimension
 import java.awt.Font
@@ -20,19 +19,7 @@ internal sealed interface Segment {
 }
 
 internal object WidgetColors {
-    val NORMAL_BAR: Color = JBColor(Color(0x3574F0), Color(0x548AF7))
-    val WARNING: Color = JBColor(Color(0xC29E00), Color(0xE5C04A))
-    val CRITICAL: Color = JBColor(Color(0xE55765), Color(0xF07A84))
     val BAR_TRACK: Color = JBColor(Color(0xDFE1E5), Color(0x43454A))
-
-    /** Text color for a severity; null = default label foreground. */
-    fun text(s: Severity): Color? = when (s) {
-        Severity.NORMAL -> null
-        Severity.WARNING -> WARNING
-        Severity.CRITICAL -> CRITICAL
-    }
-
-    fun bar(s: Severity): Color = text(s) ?: NORMAL_BAR
 
     private val LIGHT = intArrayOf(0x59A869, 0xE0B84F, 0xE67E22, 0xF75464)
     private val DARK = intArrayOf(0x5FB870, 0xE5C04A, 0xEB8A35, 0xF07A84)

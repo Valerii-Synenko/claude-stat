@@ -18,9 +18,12 @@
         <statusBarWidgetFactory id="ClaudeStat.Context"
                                 implementation="io.github.valeriisynenko.claudestat.ui.ContextWidgetFactory"
                                 order="before Position"/>
-        <statusBarWidgetFactory id="ClaudeStat.Limits"
-                                implementation="io.github.valeriisynenko.claudestat.ui.LimitsWidgetFactory"
+        <statusBarWidgetFactory id="ClaudeStat.FiveHour"
+                                implementation="io.github.valeriisynenko.claudestat.ui.FiveHourWidgetFactory"
                                 order="after ClaudeStat.Context, before Position"/>
+        <statusBarWidgetFactory id="ClaudeStat.SevenDay"
+                                implementation="io.github.valeriisynenko.claudestat.ui.SevenDayWidgetFactory"
+                                order="after ClaudeStat.FiveHour, before Position"/>
     </extensions>
 
     <applicationListeners>
