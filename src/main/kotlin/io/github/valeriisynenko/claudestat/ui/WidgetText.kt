@@ -28,6 +28,8 @@ data class IndicatorView(
     val warnOthers: Boolean,
     val notConnected: Boolean,
     val tooltipHtml: String,
+    /** Popup header, e.g. "Context Window Usage" or "5-hour limit". */
+    val title: String,
 )
 
 enum class LimitKind { FIVE_HOUR, SEVEN_DAY }
@@ -46,7 +48,11 @@ object WidgetText {
     ): IndicatorView {
         val label = message("widget.context.label")
         if (bridge != BridgeStatus.CONNECTED) {
-            return IndicatorView(label, null, 0.0, false, false, null, false, true, html(listOf(esc(message("tooltip.notConnected")))))
+            return IndicatorView(
+                label, null, 0.0, false, false, null, false, true,
+                tooltipHtml = "<html><hr>" + esc(message("tooltip.notConnected")) + "</html>",
+                title = message("tooltip.context.title"),
+            )
         }
         val percent = current?.contextPercent?.let(::clamp)
         val stale = current != null && isStale(current.updatedAt, now)
@@ -60,6 +66,7 @@ object WidgetText {
             warnOthers = othersOver.isNotEmpty(),
             notConnected = false,
             tooltipHtml = contextTable(current, percent, others, othersOver, s, now, overridden),
+            title = message("tooltip.context.title"),
         )
     }
 
@@ -73,11 +80,10 @@ object WidgetText {
         overridden: Boolean,
     ): String {
         val parts = ArrayList<String>()
-        val title = esc(message("tooltip.context.title"))
         if (current == null) {
-            parts += "<center><b>$title</b></center><hr>" + esc(message("tooltip.noSession"))
+            parts += "<hr>" + esc(message("tooltip.noSession"))
         } else {
-            parts += "<center><b>$title</b></center><hr><center>${esc(displayName(current, now))}</center><br>"
+            parts += "<hr><center>${esc(displayName(current, now))}</center><br>"
             val rows = ArrayList<Pair<String, String>>()
             rows += message("tooltip.full") to (percent?.let { dot(colorPosition(it, s)) + esc("$it%") } ?: esc(message("widget.context.none")))
             if (current.contextTokens != null && current.contextWindowSize != null) {
@@ -103,7 +109,7 @@ object WidgetText {
         }
         val percent = w?.usedPercent?.let(::clamp)
         val stale = w != null && updatedAt != null && isStale(updatedAt, now)
-        val title = "<center><b>${esc(message(titleKey))}</b></center><hr>"
+        val title = "<hr>"
         val body = if (w == null || percent == null) {
             esc(message("tooltip.noData"))
         } else {
@@ -123,6 +129,7 @@ object WidgetText {
             warnOthers = false,
             notConnected = false,
             tooltipHtml = "<html>$title$body</html>",
+            title = message(titleKey),
         )
     }
 
@@ -173,5 +180,4 @@ object WidgetText {
     private fun esc(s: String): String = StringUtil.escapeXmlEntities(s)
 
 
-    private fun html(lines: List<String>): String = "<html>" + lines.joinToString("<br>").replace("<br><hr><br>", "<hr>") + "</html>"
 }

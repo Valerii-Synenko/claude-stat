@@ -45,7 +45,7 @@ class ContextWidget(private val project: Project) : CustomStatusBarWidget {
     private fun render(v: IndicatorView) {
         view = v
         component.cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
-        component.update(segmentsOf(v), v.stale, v.tooltipHtml)
+        component.update(segmentsOf(v), v.stale, v.tooltipHtml, v.title)
     }
 
     private fun connect() {

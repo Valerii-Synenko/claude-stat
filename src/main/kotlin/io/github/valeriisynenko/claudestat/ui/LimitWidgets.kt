@@ -35,7 +35,7 @@ class LimitWidget(
             override fun mouseClicked(e: MouseEvent) = component.togglePopup()
         })
         val tracker = ProjectSessionTracker.getInstance(project)
-        job = tracker.collectOnEdt(flow(tracker)) { component.update(segmentsOf(it), it.stale, it.tooltipHtml) }
+        job = tracker.collectOnEdt(flow(tracker)) { component.update(segmentsOf(it), it.stale, it.tooltipHtml, it.title) }
     }
 
     override fun dispose() {

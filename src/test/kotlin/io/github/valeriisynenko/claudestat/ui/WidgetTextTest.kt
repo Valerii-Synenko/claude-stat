@@ -54,7 +54,6 @@ class WidgetTextTest {
 
     @Test fun headerNamesSession() {
         val tip = context(snap("a", 42, name = "Тест.", tokens = 880_000, window = 1_000_000)).tooltipHtml
-        assertTrue(tip, tip.contains("Context Window Usage"))
         assertTrue(tip, tip.contains("Тест."))
         assertTrue(tip, tip.contains("<table"))
         assertTrue(tip, tip.contains("880k / 1M"))
@@ -87,14 +86,18 @@ class WidgetTextTest {
         assertTrue(tip, tip.contains("Waiting for Claude"))
     }
 
-    @Test fun titleIsCenteredAndFollowedBySeparator() {
-        val tip = context(snap("a", 42, name = "Тест.")).tooltipHtml
-        assertTrue(tip, Regex("<center><b>Context Window Usage</b></center><hr><center>Тест\\.</center>").containsMatchIn(tip))
+    @Test fun titleIsSeparateAndBodyStartsWithSeparatorThenSessionName() {
+        val v = context(snap("a", 42, name = "Тест."))
+        assertEquals("Context Window Usage", v.title)
+        assertFalse(v.tooltipHtml, v.tooltipHtml.contains("<b>Context Window Usage</b>"))
+        assertTrue(v.tooltipHtml, v.tooltipHtml.startsWith("<html><hr><center>Тест.</center>"))
     }
 
-    @Test fun limitTitleIsCenteredAndFollowedBySeparator() {
+    @Test fun limitTitleIsSeparate() {
         val v = WidgetText.limit(LimitKind.SEVEN_DAY, LimitWindow(22, now.plus(Duration.ofDays(4))), now, lim, now)
-        assertTrue(v.tooltipHtml, v.tooltipHtml.contains("<center><b>7-day limit</b></center><hr>"))
+        assertEquals("7-day limit", v.title)
+        assertTrue(v.tooltipHtml, v.tooltipHtml.startsWith("<html><hr>"))
+        assertFalse(v.tooltipHtml, v.tooltipHtml.contains("<b>7-day limit</b>"))
     }
 
     @Test fun keysDoNotWrap() = assertTrue(context(snap("a", 42)).tooltipHtml.contains("nowrap"))
@@ -121,7 +124,7 @@ class WidgetTextTest {
         assertEquals("5h", v.label)
         assertEquals(94, v.percent)
         assertTrue(v.colored)
-        assertTrue(v.tooltipHtml, v.tooltipHtml.contains("5-hour limit"))
+        assertEquals("5-hour limit", v.title)
         assertTrue(v.tooltipHtml, v.tooltipHtml.contains("Resets"))
         assertTrue(v.tooltipHtml, v.tooltipHtml.contains("in 1 h 12 min"))
     }
@@ -130,7 +133,7 @@ class WidgetTextTest {
         val v = WidgetText.limit(LimitKind.SEVEN_DAY, null, null, lim, now)
         assertEquals("7d", v.label)
         assertNull(v.percent)
-        assertTrue(v.tooltipHtml, v.tooltipHtml.contains("7-day limit"))
+        assertEquals("7-day limit", v.title)
     }
 
     @Test fun oneDayIsSingular() {
