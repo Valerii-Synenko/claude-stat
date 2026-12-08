@@ -1,7 +1,13 @@
 package io.github.valeriisynenko.claudestat.ui
 
 import com.intellij.ide.ui.UISettings
+import com.intellij.openapi.ui.popup.JBPopup
+import com.intellij.openapi.ui.popup.JBPopupFactory
+import com.intellij.openapi.ui.popup.JBPopupListener
+import com.intellij.openapi.ui.popup.LightweightWindowEvent
 import com.intellij.ui.JBColor
+import com.intellij.ui.awt.RelativePoint
+import com.intellij.ui.components.JBLabel
 import com.intellij.util.ui.JBFont
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
@@ -48,12 +54,50 @@ internal class SegmentsComponent : JComponent() {
         border = JBUI.Borders.empty(0, 6)
     }
 
+    private var detailsHtml = ""
+    private var popup: JBPopup? = null
+    private var popupLabel: JBLabel? = null
+    private var lastClosedAt = 0L
+
     fun update(segments: List<Segment>, stale: Boolean, tooltipHtml: String) {
         this.segments = segments
         this.stale = stale
-        toolTipText = tooltipHtml
+        detailsHtml = tooltipHtml
+        popupLabel?.text = tooltipHtml
+        popup?.takeIf { it.isVisible }?.let { it.size = it.content.preferredSize }
         revalidate()
         repaint()
+    }
+
+    /** Opens the details popup above the widget, or closes it when it is open (click, not hover). */
+    fun togglePopup() {
+        popup?.takeIf { it.isVisible }?.let { it.cancel(); return }
+        // The click that closed the popup via "click outside" must not immediately reopen it.
+        if (System.currentTimeMillis() - lastClosedAt < 250) return
+        val label = JBLabel(detailsHtml).apply {
+            font = JBFont.label().biggerOn(2f)
+            border = JBUI.Borders.empty(10, 14)
+        }
+        val p = JBPopupFactory.getInstance()
+            .createComponentPopupBuilder(label, null)
+            .setRequestFocus(false)
+            .setCancelOnClickOutside(true)
+            .setFocusable(false)
+            .createPopup()
+        p.addListener(object : JBPopupListener {
+            override fun onClosed(event: LightweightWindowEvent) {
+                lastClosedAt = System.currentTimeMillis()
+                popup = null
+                popupLabel = null
+            }
+        })
+        popup = p
+        popupLabel = label
+        p.show(RelativePoint(this, PopupPlacement.above(width, label.preferredSize, JBUI.scale(6))))
+    }
+
+    fun closePopup() {
+        popup?.cancel()
     }
 
     private fun textFont(): Font {

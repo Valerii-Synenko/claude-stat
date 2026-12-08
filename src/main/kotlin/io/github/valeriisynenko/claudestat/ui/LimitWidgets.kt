@@ -8,6 +8,9 @@ import com.intellij.openapi.wm.StatusBarWidgetFactory
 import io.github.valeriisynenko.claudestat.ClaudeStatBundle
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
+import java.awt.Cursor
+import java.awt.event.MouseAdapter
+import java.awt.event.MouseEvent
 import javax.swing.JComponent
 
 const val FIVE_HOUR_WIDGET_ID = "ClaudeStat.FiveHour"
@@ -27,11 +30,16 @@ class LimitWidget(
     override fun getComponent(): JComponent = component
 
     override fun install(statusBar: StatusBar) {
+        component.cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
+        component.addMouseListener(object : MouseAdapter() {
+            override fun mouseClicked(e: MouseEvent) = component.togglePopup()
+        })
         val tracker = ProjectSessionTracker.getInstance(project)
         job = tracker.collectOnEdt(flow(tracker)) { component.update(segmentsOf(it), it.stale, it.tooltipHtml) }
     }
 
     override fun dispose() {
+        component.closePopup()
         job?.cancel()
         job = null
     }

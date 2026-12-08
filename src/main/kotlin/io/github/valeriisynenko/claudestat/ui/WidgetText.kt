@@ -34,7 +34,6 @@ enum class LimitKind { FIVE_HOUR, SEVEN_DAY }
 
 /** Pure text/tooltip formatting for the status bar widgets. All UI strings come from the bundle. */
 object WidgetText {
-    private const val MAX_OTHERS = 5
 
     fun context(
         current: SessionSnapshot?,
@@ -74,11 +73,11 @@ object WidgetText {
         overridden: Boolean,
     ): String {
         val parts = ArrayList<String>()
-        val title = "<b>${esc(message("tooltip.context.title"))}</b><br>"
+        val title = esc(message("tooltip.context.title"))
         if (current == null) {
-            parts += title + esc(message("tooltip.noSession"))
+            parts += "<center><b>$title</b></center><hr>" + esc(message("tooltip.noSession"))
         } else {
-            parts += title + esc(displayName(current, now))
+            parts += "<center><b>$title</b><br>${esc(displayName(current, now))}</center><hr>"
             val rows = ArrayList<Pair<String, String>>()
             rows += message("tooltip.full") to (percent?.let { dot(colorPosition(it, s)) + esc("$it%") } ?: esc(message("widget.context.none")))
             if (current.contextTokens != null && current.contextWindowSize != null) {
@@ -90,14 +89,8 @@ object WidgetText {
             if (percent == null) parts += "<br><i>${esc(message("tooltip.waiting"))}</i>"
             if (isStale(current.updatedAt, now)) parts += "<br><i>${esc(staleNote(current.updatedAt, now))}</i>"
         }
-        val shownOthers = others.filter { it.contextPercent != null }.take(MAX_OTHERS)
-        if (shownOthers.isNotEmpty()) {
-            val overIds = othersOver.mapTo(HashSet()) { it.sessionId }
-            val lines = shownOthers.joinToString("<br>") { o ->
-                val mark = if (o.sessionId in overIds) esc(message("widget.context.warnOthers")) + " " else ""
-                mark + esc("${displayName(o, now)} — ${clamp(o.contextPercent!!)}%")
-            }
-            parts += "<hr><b>${esc(message("tooltip.others.header"))}</b><br>$lines"
+        if (othersOver.isNotEmpty()) {
+            parts += "<br>" + esc(message("widget.context.warnOthers") + " " + message("tooltip.othersHigh", s.yellow))
         }
         if (overridden) parts += "<hr><i>${esc(message("tooltip.override"))}</i>"
         return "<html>" + parts.joinToString("") + "</html>"
@@ -110,9 +103,9 @@ object WidgetText {
         }
         val percent = w?.usedPercent?.let(::clamp)
         val stale = w != null && updatedAt != null && isStale(updatedAt, now)
-        val title = "<b>${esc(message(titleKey))}</b>"
+        val title = "<center><b>${esc(message(titleKey))}</b></center><hr>"
         val body = if (w == null || percent == null) {
-            "<br>" + esc(message("tooltip.noData"))
+            esc(message("tooltip.noData"))
         } else {
             val rows = ArrayList<Pair<String, String>>()
             rows += message("tooltip.used") to dot(colorPosition(percent, s)) + esc("$percent%")

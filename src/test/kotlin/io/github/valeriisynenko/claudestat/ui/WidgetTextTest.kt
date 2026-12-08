@@ -66,12 +66,9 @@ class WidgetTextTest {
         assertFalse(tip, tip.contains("<b>&x"))
     }
 
-    @Test fun otherSessionOverThresholdIsMarked() {
+    @Test fun otherSessionOverThresholdSetsWarnFlag() {
         val other = snap("b", 91, name = "Other")
-        val v = context(snap("a", 42), listOf(other), listOf(other))
-        assertTrue(v.warnOthers)
-        assertTrue(v.tooltipHtml, v.tooltipHtml.contains("⚠"))
-        assertTrue(v.tooltipHtml, v.tooltipHtml.contains("91%"))
+        assertTrue(context(snap("a", 42), listOf(other), listOf(other)).warnOthers)
     }
 
     @Test fun staleShowsAgeAndExplains() {
@@ -90,22 +87,30 @@ class WidgetTextTest {
         assertTrue(tip, tip.contains("Waiting for Claude"))
     }
 
-    @Test fun titleAndSessionNameOnSeparateLines() {
+    @Test fun titleIsCenteredAndFollowedBySeparator() {
         val tip = context(snap("a", 42, name = "Тест.")).tooltipHtml
-        assertTrue(tip, tip.contains("Context Window Usage</b><br>"))
-        assertTrue(tip, tip.contains("Тест."))
+        assertTrue(tip, Regex("<center><b>Context Window Usage</b><br>Тест\\.</center><hr>").containsMatchIn(tip))
+    }
+
+    @Test fun limitTitleIsCenteredAndFollowedBySeparator() {
+        val v = WidgetText.limit(LimitKind.SEVEN_DAY, LimitWindow(22, now.plus(Duration.ofDays(4))), now, lim, now)
+        assertTrue(v.tooltipHtml, v.tooltipHtml.contains("<center><b>7-day limit</b></center><hr>"))
     }
 
     @Test fun keysDoNotWrap() = assertTrue(context(snap("a", 42)).tooltipHtml.contains("nowrap"))
 
-    @Test fun othersWithoutDataAreHiddenAndUnnamedAreLabelled() {
-        val noData = snap("aaaaaaaa", null, name = null)
-        val unnamed = snap("bbbbbbbb", 12, name = null, at = now.minus(Duration.ofMinutes(5)))
-        val tip = context(snap("a", 42), listOf(noData, unnamed)).tooltipHtml
-        assertFalse(tip, tip.contains("aaaaaaaa"))
-        assertFalse(tip, tip.contains("bbbbbbbb"))
-        assertTrue(tip, tip.contains("Unnamed session · 5 min ago — 12%"))
-        assertTrue(tip, tip.contains("<b>Other sessions</b>"))
+    @Test fun noOtherSessionsList() {
+        val other = snap("b", 12, name = "Other")
+        val tip = context(snap("a", 42), listOf(other)).tooltipHtml
+        assertFalse(tip, tip.contains("Other sessions"))
+        assertFalse(tip, tip.contains("12%"))
+    }
+
+    @Test fun oneLineWarningWhenAnotherSessionIsHigh() {
+        val other = snap("b", 91, name = "Other")
+        val tip = context(snap("a", 42), listOf(other), listOf(other)).tooltipHtml
+        assertTrue(tip, tip.contains("⚠ Another session in this project is above 70%"))
+        assertFalse(tip, tip.contains("91%"))
     }
 
     @Test fun notConnected() = assertTrue(context(null, bridge = BridgeStatus.NOT_CONNECTED).notConnected)

@@ -35,7 +35,7 @@ class ContextWidget(private val project: Project) : CustomStatusBarWidget {
     override fun install(statusBar: StatusBar) {
         component.addMouseListener(object : MouseAdapter() {
             override fun mouseClicked(e: MouseEvent) {
-                if (view?.notConnected == true) connect()
+                if (view?.notConnected == true) connect() else component.togglePopup()
             }
         })
         val tracker = ProjectSessionTracker.getInstance(project)
@@ -44,7 +44,7 @@ class ContextWidget(private val project: Project) : CustomStatusBarWidget {
 
     private fun render(v: IndicatorView) {
         view = v
-        component.cursor = if (v.notConnected) Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) else Cursor.getDefaultCursor()
+        component.cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
         component.update(segmentsOf(v), v.stale, v.tooltipHtml)
     }
 
@@ -74,6 +74,7 @@ class ContextWidget(private val project: Project) : CustomStatusBarWidget {
     }
 
     override fun dispose() {
+        component.closePopup()
         job?.cancel()
         job = null
     }
