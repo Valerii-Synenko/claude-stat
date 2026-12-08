@@ -1,7 +1,7 @@
 package io.github.valeriisynenko.claudestat.ui
 
 import com.intellij.ide.ui.UISettings
-import com.intellij.openapi.ui.popup.JBPopup
+import com.intellij.openapi.ui.popup.Balloon
 import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.ui.popup.JBPopupListener
 import com.intellij.openapi.ui.popup.LightweightWindowEvent
@@ -16,6 +16,7 @@ import java.awt.Dimension
 import java.awt.Font
 import java.awt.Graphics
 import java.awt.Graphics2D
+import java.awt.Point
 import java.awt.RenderingHints
 import javax.swing.JComponent
 
@@ -23,6 +24,10 @@ internal sealed interface Segment {
     data class Text(val text: String, val color: Color? = null) : Segment
     data class Bar(val percent: Int, val color: Color) : Segment
 }
+
+private val NOTIFICATION_BACKGROUND = JBColor.namedColor("Notification.background", JBColor(0xFFFFFF, 0x393B40))
+private val NOTIFICATION_BORDER = JBColor.namedColor("Notification.borderColor", JBColor(0xC9CCD6, 0x4E5157))
+private val NOTIFICATION_FOREGROUND = JBColor.namedColor("Notification.foreground", JBColor(0x000000, 0xDFE1E5))
 
 internal object WidgetColors {
     val BAR_TRACK: Color = JBColor(Color(0xDFE1E5), Color(0x43454A))
@@ -55,55 +60,59 @@ internal class SegmentsComponent : JComponent() {
     }
 
     private var detailsHtml = ""
-    private var popup: JBPopup? = null
-    private var popupLabel: JBLabel? = null
+    private var balloon: Balloon? = null
+    private var balloonLabel: JBLabel? = null
     private var lastClosedAt = 0L
-    private val popupGap get() = JBUI.scale(6)
 
     fun update(segments: List<Segment>, stale: Boolean, tooltipHtml: String) {
         this.segments = segments
         this.stale = stale
         detailsHtml = tooltipHtml
-        popupLabel?.text = tooltipHtml
-        popup?.takeIf { it.isVisible }?.let { p ->
-            // Content changed while open: resize and re-anchor so the popup stays centred just above the widget.
-            val size = p.content.preferredSize
-            p.size = size
-            p.setLocation(RelativePoint(this, PopupPlacement.above(width, size, popupGap)).screenPoint)
+        balloonLabel?.let {
+            it.text = tooltipHtml
+            // Content changed while open: the balloon recomputes its size and stays centred above the widget.
+            balloon?.revalidate()
         }
         revalidate()
         repaint()
     }
 
-    /** Opens the details popup above the widget, or closes it when it is open (click, not hover). */
+    /** Opens the details balloon above the widget, or closes it when it is open (click, not hover). */
     fun togglePopup() {
-        popup?.takeIf { it.isVisible }?.let { it.cancel(); return }
-        // The click that closed the popup via "click outside" must not immediately reopen it.
+        balloon?.takeIf { !it.isDisposed }?.let { it.hide(); return }
+        // The click that closed the balloon via "click outside" must not immediately reopen it.
         if (System.currentTimeMillis() - lastClosedAt < 250) return
         val label = JBLabel(detailsHtml).apply {
             font = JBFont.label().biggerOn(4f)
-            border = JBUI.Borders.empty(14, 18)
+            foreground = NOTIFICATION_FOREGROUND
         }
-        val p = JBPopupFactory.getInstance()
-            .createComponentPopupBuilder(label, null)
-            .setRequestFocus(false)
-            .setCancelOnClickOutside(true)
-            .setFocusable(false)
-            .createPopup()
-        p.addListener(object : JBPopupListener {
+        // Same look as the IDE's notification balloons: theme colours, rounded corners, shadow, no callout.
+        val b = JBPopupFactory.getInstance()
+            .createBalloonBuilder(label)
+            .setFillColor(NOTIFICATION_BACKGROUND)
+            .setBorderColor(NOTIFICATION_BORDER)
+            .setBorderInsets(JBUI.insets(14, 18))
+            .setShowCallout(false)
+            .setHideOnClickOutside(true)
+            .setHideOnKeyOutside(false)
+            .setHideOnAction(false)
+            .setAnimationCycle(0)
+            .setBlockClicksThroughBalloon(true)
+            .createBalloon()
+        b.addListener(object : JBPopupListener {
             override fun onClosed(event: LightweightWindowEvent) {
                 lastClosedAt = System.currentTimeMillis()
-                popup = null
-                popupLabel = null
+                balloon = null
+                balloonLabel = null
             }
         })
-        popup = p
-        popupLabel = label
-        p.show(RelativePoint(this, PopupPlacement.above(width, label.preferredSize, popupGap)))
+        balloon = b
+        balloonLabel = label
+        b.show(RelativePoint(this, Point(width / 2, -JBUI.scale(6))), Balloon.Position.above)
     }
 
     fun closePopup() {
-        popup?.cancel()
+        balloon?.hide()
     }
 
     private fun textFont(): Font {
