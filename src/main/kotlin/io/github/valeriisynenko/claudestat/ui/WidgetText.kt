@@ -28,8 +28,9 @@ data class IndicatorView(
     val warnOthers: Boolean,
     val notConnected: Boolean,
     val tooltipHtml: String,
-    /** Popup header, e.g. "Context Window Usage" or "5-hour limit". */
+    /** Popup header, e.g. "Context Window" or "5-hour limit". */
     val title: String,
+    val display: BarDisplay = BarDisplay(),
 )
 
 enum class LimitKind { FIVE_HOUR, SEVEN_DAY }
@@ -45,6 +46,7 @@ object WidgetText {
         now: Instant,
         bridge: BridgeStatus,
         overridden: Boolean,
+        rows: ContextRows = ContextRows(),
     ): IndicatorView {
         val label = message("widget.context.label")
         if (bridge != BridgeStatus.CONNECTED) {
@@ -65,7 +67,7 @@ object WidgetText {
             staleAge = if (stale) formatAge(Duration.between(current!!.updatedAt, now)) else null,
             warnOthers = othersOver.isNotEmpty(),
             notConnected = false,
-            tooltipHtml = contextTable(current, percent, others, othersOver, s, now, overridden),
+            tooltipHtml = contextTable(current, percent, othersOver, s, now, overridden, rows),
             title = message("tooltip.context.title"),
         )
     }
@@ -73,25 +75,28 @@ object WidgetText {
     private fun contextTable(
         current: SessionSnapshot?,
         percent: Int?,
-        others: List<SessionSnapshot>,
         othersOver: List<SessionSnapshot>,
         s: ColorStops,
         now: Instant,
         overridden: Boolean,
+        show: ContextRows,
     ): String {
         val parts = ArrayList<String>()
         if (current == null) {
             parts += esc(message("tooltip.noSession"))
         } else {
-            parts += "<center>${esc(displayName(current, now))}</center><br>"
+            if (show.session) parts += "<center>${esc(displayName(current, now))}</center><br>"
             val rows = ArrayList<Pair<String, String>>()
-            rows += message("tooltip.full") to (percent?.let { dot(colorPosition(it, s)) + esc("$it%") } ?: esc(message("widget.context.none")))
-            if (current.contextTokens != null && current.contextWindowSize != null) {
+            if (show.full) {
+                rows += message("tooltip.full") to (percent?.let { dot(colorPosition(it, s)) + esc("$it%") } ?: esc(message("widget.context.none")))
+            }
+            if (show.tokens && current.contextTokens != null && current.contextWindowSize != null) {
                 rows += message("tooltip.tokens") to esc("${tokens(current.contextTokens)} / ${tokens(current.contextWindowSize)}")
             }
-            current.modelName?.takeIf { it.isNotBlank() }?.let { rows += message("tooltip.model") to esc(it) }
-            rows += message("tooltip.updated.label") to esc(ago(current.updatedAt, now))
-            parts += table(rows)
+            if (show.model) current.modelName?.takeIf { it.isNotBlank() }?.let { rows += message("tooltip.model") to esc(it) }
+            if (show.cost) current.costUsd?.let { rows += message("tooltip.cost") to esc(cost(it)) }
+            if (show.updated) rows += message("tooltip.updated.label") to esc(ago(current.updatedAt, now))
+            if (rows.isNotEmpty()) parts += table(rows)
             if (percent == null) parts += "<br><i>${esc(message("tooltip.waiting"))}</i>"
             if (isStale(current.updatedAt, now)) parts += "<br><i>${esc(staleNote(current.updatedAt, now))}</i>"
         }
@@ -138,6 +143,9 @@ object WidgetText {
             ?: message("tooltip.unnamed", resetsIn(Duration.between(snap.updatedAt, now)))
 
     private fun staleNote(t: Instant, now: Instant): String = message("tooltip.stale", resetsIn(Duration.between(t, now)))
+
+    /** API-price estimate, formatted like Air's session list: "~$48.69". */
+    fun cost(usd: Double): String = "~$" + String.format(java.util.Locale.US, "%.2f", usd)
 
     private fun ago(t: Instant, now: Instant): String = message("tooltip.updated.value", resetsIn(Duration.between(t, now)))
 

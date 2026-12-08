@@ -96,4 +96,9 @@ class SnapshotParserTest {
     @Test
     fun roundsDown() =
         assertEquals(7, SnapshotParser.parse("""{"session_id":"x","context_window":{"used_percentage":7.4}}""", now)!!.contextPercent)
+
+    @Test fun parsesSessionCost() {
+        val s = SnapshotParser.parse(load("full.json"), java.time.Instant.EPOCH)!!
+        org.junit.Assert.assertEquals(7.0139151, s.costUsd!!, 1e-9)
+    }
 }

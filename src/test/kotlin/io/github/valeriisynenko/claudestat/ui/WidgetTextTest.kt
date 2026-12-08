@@ -26,13 +26,17 @@ class WidgetTextTest {
         window: Long? = null,
     ) = SessionSnapshot(id, name, "/p", null, "Opus 5.5", pct, window, tokens, null, null, at)
 
+    private fun withCost(id: String, cost: Double?) =
+        snap(id, 42, name = "S", tokens = 50_000, window = 1_000_000).copy(costUsd = cost)
+
     private fun context(
         current: SessionSnapshot?,
         others: List<SessionSnapshot> = emptyList(),
         over: List<SessionSnapshot> = emptyList(),
         bridge: BridgeStatus = BridgeStatus.CONNECTED,
         overridden: Boolean = false,
-    ) = WidgetText.context(current, others, over, ctx, now, bridge, overridden)
+        rows: ContextRows = ContextRows(),
+    ) = WidgetText.context(current, others, over, ctx, now, bridge, overridden, rows)
 
     @Test fun context42IsPlainText() {
         val v = context(snap("a", 42))
@@ -150,5 +154,25 @@ class WidgetTextTest {
     @Test fun tokensFormat() {
         assertEquals("880k", WidgetText.tokens(880_000))
         assertEquals("1M", WidgetText.tokens(1_000_000))
+    }
+
+    @Test fun costRowComesAfterModel() {
+        val tip = context(withCost("a", 48.6912)).tooltipHtml
+        assertTrue(tip, tip.contains("~\$48.69"))
+        assertTrue(tip, tip.indexOf("Model") < tip.indexOf("Cost") && tip.indexOf("Cost") < tip.indexOf("Updated"))
+    }
+
+    @Test fun noCostRowWithoutCost() = assertFalse(context(withCost("a", null)).tooltipHtml.contains("Cost"))
+
+    @Test fun rowsCanBeHidden() {
+        val rows = ContextRows(session = false, full = false, tokens = false, model = false, cost = false, updated = false)
+        val tip = context(withCost("a", 1.0), rows = rows).tooltipHtml
+        for (hidden in listOf(">S<", "Full", "Tokens", "Model", "Cost", "Updated")) assertFalse("$hidden in $tip", tip.contains(hidden))
+    }
+
+    @Test fun staleNoteStaysEvenWhenRowsHidden() {
+        val rows = ContextRows(session = false, full = false, tokens = false, model = false, cost = false, updated = false)
+        val tip = context(snap("a", 42, at = now.minus(Duration.ofHours(2))), rows = rows).tooltipHtml
+        assertTrue(tip, tip.contains("data may be outdated"))
     }
 }

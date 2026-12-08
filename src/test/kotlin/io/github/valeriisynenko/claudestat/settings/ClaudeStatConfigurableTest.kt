@@ -61,6 +61,33 @@ class ClaudeStatConfigurableTest : BasePlatformTestCase() {
         c.disposeUIResources()
     }
 
+    fun testRejectsHidingBothBarAndPercent() {
+        val s = ClaudeStatSettings.getInstance()
+        val before = s.barDisplay
+        val c = configurable()
+        c.createComponent()
+        c.setBarDisplay(io.github.valeriisynenko.claudestat.ui.BarDisplay(bar = false, percent = false))
+        try {
+            c.apply()
+            fail("expected ConfigurationException")
+        } catch (_: ConfigurationException) {
+        }
+        assertEquals(before, s.barDisplay)
+        c.disposeUIResources()
+    }
+
+    fun testSavesDisplayAndRows() {
+        val c = configurable()
+        c.createComponent()
+        c.setBarDisplay(io.github.valeriisynenko.claudestat.ui.BarDisplay(bar = false, percent = true))
+        c.setContextRows(io.github.valeriisynenko.claudestat.ui.ContextRows(cost = false, tokens = false))
+        c.apply()
+        val s = ClaudeStatSettings.getInstance()
+        assertEquals(io.github.valeriisynenko.claudestat.ui.BarDisplay(bar = false, percent = true), s.barDisplay)
+        assertEquals(io.github.valeriisynenko.claudestat.ui.ContextRows(cost = false, tokens = false), s.contextRows)
+        c.disposeUIResources()
+    }
+
     fun testApplyRejectsOutOfRange() = assertRejected(ColorStops(0, 50, 60), ColorStops(75, 90, 97))
 
     fun testReplacedExternallyOffersReconnectAndKeep() {

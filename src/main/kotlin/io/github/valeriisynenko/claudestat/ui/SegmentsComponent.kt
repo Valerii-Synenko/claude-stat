@@ -12,7 +12,6 @@ import com.intellij.openapi.project.Project
 import io.github.valeriisynenko.claudestat.settings.ClaudeStatConfigurable
 import java.awt.BorderLayout
 import java.awt.FlowLayout
-import javax.swing.Box
 import javax.swing.JPanel
 import javax.swing.SwingConstants
 import com.intellij.openapi.ui.popup.JBPopup
@@ -132,8 +131,8 @@ internal class SegmentsComponent : JComponent() {
     }
 
     /**
-     * Notification-grey panel with our own header: a bright title centred over the whole popup (a spacer on the left
-     * balances the buttons on the right), then ⚙ (plugin settings) and × (close) with the IDE's standard hover.
+     * Notification-grey panel with our own header: a bright left-aligned title (as in IDE notifications), then
+     * ⚙ (plugin settings) and × (close) with the IDE's standard hover.
      */
     private fun popupContent(body: JComponent): JComponent {
         val settings = object : DumbAwareAction(ClaudeStatBundle.message("popup.settings"), null, AllIcons.General.GearPlain) {
@@ -152,14 +151,13 @@ internal class SegmentsComponent : JComponent() {
             add(button(settings))
             add(button(close))
         }
-        val title = JBLabel(detailsTitle, SwingConstants.CENTER).apply {
+        val title = JBLabel(detailsTitle, SwingConstants.LEFT).apply {
             font = JBFont.label().biggerOn(1f).asBold()
             foreground = POPUP_FOREGROUND
         }
         val header = JPanel(BorderLayout()).apply {
             isOpaque = false
-            border = JBUI.Borders.empty(6, 8, 0, 6)
-            add(Box.createRigidArea(buttons.preferredSize), BorderLayout.WEST)
+            border = JBUI.Borders.empty(6, 12, 0, 6)
             add(title, BorderLayout.CENTER)
             add(buttons, BorderLayout.EAST)
         }

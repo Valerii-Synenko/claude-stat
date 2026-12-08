@@ -21,4 +21,10 @@ class ClaudeStatSettingsTest {
         assertEquals(ColorStops(70, 85, 95), s.contextStops)
         assertEquals(ColorStops(75, 90, 97), s.limitStops)
     }
+
+    @Test fun displayAndRowDefaults() {
+        val s = ClaudeStatSettings()
+        org.junit.Assert.assertEquals(io.github.valeriisynenko.claudestat.ui.BarDisplay(bar = true, percent = true), s.barDisplay)
+        org.junit.Assert.assertEquals(io.github.valeriisynenko.claudestat.ui.ContextRows(), s.contextRows)
+    }
 }

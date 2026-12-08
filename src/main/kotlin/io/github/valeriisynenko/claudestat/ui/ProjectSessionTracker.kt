@@ -150,10 +150,11 @@ class ProjectSessionTracker(private val project: Project, private val cs: Corout
             .filter { Duration.between(it.updatedAt, now) <= OTHER_SESSION_WINDOW }
         val over = SessionSelector.overThreshold(others, ctxS.yellow, now)
 
-        _context.value = WidgetText.context(current, others, over, ctxS, now, bridge, overridden)
+        val display = settings.barDisplay
+        _context.value = WidgetText.context(current, others, over, ctxS, now, bridge, overridden, settings.contextRows).copy(display = display)
         val limits = LimitsResolver.resolve(all, now)
-        _fiveHour.value = WidgetText.limit(LimitKind.FIVE_HOUR, limits.fiveHour, limits.updatedAt, limS, now)
-        _sevenDay.value = WidgetText.limit(LimitKind.SEVEN_DAY, limits.sevenDay, limits.updatedAt, limS, now)
+        _fiveHour.value = WidgetText.limit(LimitKind.FIVE_HOUR, limits.fiveHour, limits.updatedAt, limS, now).copy(display = display)
+        _sevenDay.value = WidgetText.limit(LimitKind.SEVEN_DAY, limits.sevenDay, limits.updatedAt, limS, now).copy(display = display)
     }
 
     private fun projectRoot(): Path? = try {

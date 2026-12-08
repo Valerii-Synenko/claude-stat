@@ -9,6 +9,9 @@ import com.intellij.openapi.ui.DialogPanel
 import com.intellij.openapi.ui.Messages
 import com.intellij.ui.dsl.builder.COLUMNS_SHORT
 import com.intellij.ui.dsl.builder.bindIntText
+import com.intellij.ui.dsl.builder.bindSelected
+import io.github.valeriisynenko.claudestat.ui.BarDisplay
+import io.github.valeriisynenko.claudestat.ui.ContextRows
 import com.intellij.ui.dsl.builder.columns
 import com.intellij.ui.dsl.builder.Panel
 import com.intellij.ui.dsl.builder.panel
@@ -27,6 +30,14 @@ import io.github.valeriisynenko.claudestat.ui.ProjectSessionTracker
 import javax.swing.JButton
 
 class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : Configurable {
+    private var showBar = true
+    private var showPercent = true
+    private var rowSession = true
+    private var rowFull = true
+    private var rowTokens = true
+    private var rowModel = true
+    private var rowCost = true
+    private var rowUpdated = true
     private var ctxYellow = 0
     private var ctxOrange = 0
     private var ctxRed = 0
@@ -54,7 +65,22 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
         limYellow = s.limYellow
         limOrange = s.limOrange
         limRed = s.limRed
+        val st = ClaudeStatSettings.getInstance()
+        setLocalDisplay(st.barDisplay)
+        setLocalRows(st.contextRows)
     }
+
+    private fun setLocalDisplay(d: BarDisplay) {
+        showBar = d.bar; showPercent = d.percent
+    }
+
+    private fun setLocalRows(r: ContextRows) {
+        rowSession = r.session; rowFull = r.full; rowTokens = r.tokens
+        rowModel = r.model; rowCost = r.cost; rowUpdated = r.updated
+    }
+
+    private fun localDisplay() = BarDisplay(showBar, showPercent)
+    private fun localRows() = ContextRows(rowSession, rowFull, rowTokens, rowModel, rowCost, rowUpdated)
 
     private fun local() = ColorStops(ctxYellow, ctxOrange, ctxRed) to ColorStops(limYellow, limOrange, limRed)
 
@@ -73,6 +99,18 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
             group(ClaudeStatBundle.message("settings.group.limits")) {
                 row { comment(ClaudeStatBundle.message("settings.hint.limits")) }
                 stopRows(::limYellow, ::limOrange, ::limRed, limPreview)
+            }
+            group(ClaudeStatBundle.message("settings.group.statusBar")) {
+                row { checkBox(ClaudeStatBundle.message("settings.showBar")).bindSelected(::showBar) }
+                row { checkBox(ClaudeStatBundle.message("settings.showPercent")).bindSelected(::showPercent) }
+            }
+            group(ClaudeStatBundle.message("settings.group.contextDetails")) {
+                row { checkBox(ClaudeStatBundle.message("settings.row.session")).bindSelected(::rowSession) }
+                row { checkBox(ClaudeStatBundle.message("tooltip.full")).bindSelected(::rowFull) }
+                row { checkBox(ClaudeStatBundle.message("tooltip.tokens")).bindSelected(::rowTokens) }
+                row { checkBox(ClaudeStatBundle.message("tooltip.model")).bindSelected(::rowModel) }
+                row { checkBox(ClaudeStatBundle.message("tooltip.cost")).bindSelected(::rowCost) }
+                row { checkBox(ClaudeStatBundle.message("tooltip.updated.label")).bindSelected(::rowUpdated) }
             }
             group(ClaudeStatBundle.message("settings.group.bridge")) {
                 row {
@@ -130,7 +168,7 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
         panel?.apply()
         val s = ClaudeStatSettings.getInstance()
         val (ctx, lim) = local()
-        return ctx != s.contextStops || lim != s.limitStops
+        return ctx != s.contextStops || lim != s.limitStops || localDisplay() != s.barDisplay || localRows() != s.contextRows
     }
 
     @Throws(ConfigurationException::class)
@@ -149,7 +187,16 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
                 throw ConfigurationException(ClaudeStatBundle.message("settings.error.order"))
             }
         }
+        if (!showBar && !showPercent) throw ConfigurationException(ClaudeStatBundle.message("settings.error.display"))
         val s = ClaudeStatSettings.getInstance().state
+        s.showBar = showBar
+        s.showPercent = showPercent
+        s.ctxShowSession = rowSession
+        s.ctxShowFull = rowFull
+        s.ctxShowTokens = rowTokens
+        s.ctxShowModel = rowModel
+        s.ctxShowCost = rowCost
+        s.ctxShowUpdated = rowUpdated
         s.ctxYellow = ctx.yellow
         s.ctxOrange = ctx.orange
         s.ctxRed = ctx.red
@@ -167,6 +214,15 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
     override fun disposeUIResources() {
         panel = null
         stopFields.clear()
+    }
+
+    /** Test hooks: set the local copy and sync the UI from it. */
+    internal fun setBarDisplay(d: BarDisplay) {
+        setLocalDisplay(d); panel?.reset()
+    }
+
+    internal fun setContextRows(r: ContextRows) {
+        setLocalRows(r); panel?.reset()
     }
 
     /** Test hook: types [text] into stop field [index] (0..5) as a user would. */

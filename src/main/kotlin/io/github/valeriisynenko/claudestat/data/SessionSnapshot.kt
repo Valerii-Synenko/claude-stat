@@ -16,4 +16,6 @@ data class SessionSnapshot(
     val fiveHour: LimitWindow?,
     val sevenDay: LimitWindow?,
     val updatedAt: Instant,
+    /** `cost.total_cost_usd`: the session's cost at API prices (an estimate on Pro/Max plans). */
+    val costUsd: Double? = null,
 )

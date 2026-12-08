@@ -48,6 +48,8 @@ object SnapshotParser {
             fiveHour = window(limits?.obj("five_hour")),
             sevenDay = window(limits?.obj("seven_day")),
             updatedAt = updatedAt,
+            costUsd = o.obj("cost")?.get("total_cost_usd")?.prim()?.takeIf { it.isNumber }?.asDouble
+                ?.takeIf { it.isFinite() && it >= 0 },
         )
     }
 
