@@ -1,20 +1,39 @@
-# Context & Limits for Claude Code
+# Stat Claude
 
 <!-- Plugin description -->
-Shows how full the context window of your current Claude Code session is, plus your 5-hour and 7-day subscription limits, right in the IDE status bar. Colors change at configurable warning and critical thresholds (Settings | Tools | Context & Limits for Claude Code).
+See how much of your Claude Code budget is left — right in the IDE status bar.
 
-**How it connects.** With your consent, the plugin edits the `statusLine` entry in `~/.claude/settings.json` so that Claude Code pipes session data through a small bridge script installed in `~/.claude/claude-stat/`. It first backs up the file to `~/.claude/settings.json.claude-stat.bak`. If you already have a statusLine command, the bridge wraps it and keeps running it, so your existing status line keeps working.
+**What you get**
 
-**Disconnecting.** Settings | Tools | Context & Limits for Claude Code | Disconnect restores your original `statusLine`. The README on GitHub lists the manual steps.
+- **Context window usage** of your current Claude Code session — know before auto-compact kicks in.
+- **5-hour and 7-day usage limits** of your Claude subscription, with time until reset.
+- Bars change colour from green to red as you get closer to the limit.
+- Works with Claude Code in the terminal and in JetBrains Air.
 
-**Privacy.** Data stays local: the plugin makes no network requests and needs no credentials or API keys.
+**Setup**
+
+After installing, click **Connect** in the notification. That's it — numbers appear after Claude's next reply.
+
+**What happens when you connect**
+
+- The plugin adds a status line script to `~/.claude/settings.json`.
+- A backup is saved first. If you already have a status line, it keeps working.
+- To undo: **Settings → Tools → Stat Claude → Disconnect**.
+
+**Privacy**
+
+Everything stays on your computer. No network requests, no accounts, no tokens are read.
+
+*Not affiliated with Anthropic. Usage limits require a Claude Pro or Max plan.*
 <!-- Plugin description end -->
 
 ## What it shows
 
-- **Context widget**: how full the context window of the current Claude Code session is. In JetBrains Air it follows the selected session tab.
-- **Limits widget**: usage of the 5-hour and 7-day subscription limits.
-- Colors change at configurable warning and critical thresholds (Settings | Tools | Context & Limits for Claude Code).
+Three indicators, each with its own bar; hide any of them by right-clicking the status bar.
+
+- **ctx** — how full the context window of the current Claude Code session is. In JetBrains Air it follows the selected session tab; the tooltip names the session.
+- **5h** and **7d** — usage of the 5-hour and 7-day subscription limits.
+- Bars blend from green through yellow and orange to red; the points are configurable in Settings → Tools → Stat Claude.
 
 ## How connecting works
 
@@ -32,7 +51,7 @@ Data stays local. The plugin makes no network requests and needs no credentials 
 
 ## Disconnecting
 
-Use Settings | Tools | Context & Limits for Claude Code | Disconnect. This restores your original `statusLine`.
+Use Settings → Tools → Stat Claude | Disconnect. This restores your original `statusLine`.
 
 Uninstalling the plugin usually disconnects automatically. If the IDE needed a restart to uninstall it, or several IDEs share the same `~/.claude` data, the bridge may stay in place (it keeps running your original status line, so nothing breaks); use the manual steps below.
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Claude Code statusLine bridge, installed by "Context & Limits for Claude Code".
+# Claude Code statusLine bridge, installed by "Stat Claude".
 # Nested call (the original command runs this bridge again): do nothing, never recurse.
 if [ "${CLAUDE_STAT_BRIDGE:-}" = "1" ]; then
   exit 0

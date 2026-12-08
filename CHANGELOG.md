@@ -1,9 +1,12 @@
 <!-- Keep a Changelog guide -> https://keepachangelog.com -->
 
-# Context & Limits for Claude Code Changelog
+# Stat Claude Changelog
 
 ## [Unreleased]
 
 ### Added
 
-- Initial version
+- Status bar indicators for Claude Code: context window usage (ctx), 5-hour and 7-day usage limits — each with its own bar and each can be hidden separately.
+- Bar colour blends smoothly from green through yellow and orange to red; configurable colour points.
+- Table tooltips with the session name, tokens, model and time until reset.
+- One-click connection to Claude Code that keeps any existing status line working.

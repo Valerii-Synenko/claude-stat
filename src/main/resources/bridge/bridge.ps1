@@ -1,4 +1,4 @@
-# Claude Code statusLine bridge (Windows), installed by "Context & Limits for Claude Code".
+# Claude Code statusLine bridge (Windows), installed by "Stat Claude".
 # Compatible with Windows PowerShell 5.1. Always exits 0.
 $ErrorActionPreference = 'SilentlyContinue'
 
