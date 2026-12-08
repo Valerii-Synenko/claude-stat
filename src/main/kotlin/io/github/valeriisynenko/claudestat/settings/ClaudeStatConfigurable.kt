@@ -33,8 +33,11 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
     private var limYellow = 0
     private var limOrange = 0
     private var limRed = 0
-    private val ctxPreview = GradientPreview { ColorStops(ctxYellow, ctxOrange, ctxRed) }
-    private val limPreview = GradientPreview { ColorStops(limYellow, limOrange, limRed) }
+    /** The six stop fields in order ctx yellow/orange/red, limits yellow/orange/red. */
+    private val stopFields = ArrayList<javax.swing.JTextField>()
+    private fun typed(i: Int, fallback: Int) = stopFields.getOrNull(i)?.text?.trim()?.toIntOrNull() ?: fallback
+    private val ctxPreview = GradientPreview { ColorStops(typed(0, ctxYellow), typed(1, ctxOrange), typed(2, ctxRed)) }
+    private val limPreview = GradientPreview { ColorStops(typed(3, limYellow), typed(4, limOrange), typed(5, limRed)) }
     private var panel: DialogPanel? = null
     private val statusLabel = JBLabel()
     private val actionButton = JButton()
@@ -56,6 +59,7 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
     private fun local() = ColorStops(ctxYellow, ctxOrange, ctxRed) to ColorStops(limYellow, limOrange, limRed)
 
     override fun createComponent() = run {
+        stopFields.clear()
         loadFromSettings()
         status = readStatus()
         updateStatusUi()
@@ -96,8 +100,9 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
         )) {
             row(ClaudeStatBundle.message(key)) {
                 icon(DotIcon(position))
-                intTextField(1..100).columns(COLUMNS_SHORT).bindIntText(prop)
-                    .onChanged { runCatching { prop.set(it.text.trim().toInt()) }; preview.repaint() }
+                val field = intTextField(1..100).columns(COLUMNS_SHORT).bindIntText(prop)
+                    .onChanged { preview.repaint() }
+                stopFields += field.component
                 label("%")
             }
         }
@@ -121,6 +126,7 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
     }
 
     override fun isModified(): Boolean {
+        if (stopFields.any { it.text.trim().toIntOrNull() == null }) return true
         panel?.apply()
         val s = ClaudeStatSettings.getInstance()
         val (ctx, lim) = local()
@@ -129,6 +135,10 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
 
     @Throws(ConfigurationException::class)
     override fun apply() {
+        // An empty or non-numeric field would otherwise keep its last value silently.
+        if (stopFields.any { it.text.trim().toIntOrNull() == null }) {
+            throw ConfigurationException(ClaudeStatBundle.message("settings.error.range"))
+        }
         panel?.apply()
         val (ctx, lim) = local()
         for (stops in listOf(ctx, lim)) {
@@ -156,6 +166,12 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
 
     override fun disposeUIResources() {
         panel = null
+        stopFields.clear()
+    }
+
+    /** Test hook: types [text] into stop field [index] (0..5) as a user would. */
+    internal fun typeInto(index: Int, text: String) {
+        stopFields[index].text = text
     }
 
     /** Test hook: sets the local copy and syncs the UI from it. */

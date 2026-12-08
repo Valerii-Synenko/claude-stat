@@ -45,6 +45,22 @@ class ClaudeStatConfigurableTest : BasePlatformTestCase() {
 
     fun testApplyRejectsEqualStops() = assertRejected(ColorStops(70, 85, 95), ColorStops(90, 90, 97))
 
+    fun testClearedFieldIsRejectedNotSavedAsPartialValue() {
+        val s = ClaudeStatSettings.getInstance()
+        val before = s.contextStops
+        val c = configurable()
+        c.createComponent()
+        c.typeInto(0, "7")
+        c.typeInto(0, "")
+        try {
+            c.apply()
+            fail("expected ConfigurationException")
+        } catch (_: ConfigurationException) {
+        }
+        assertEquals(before, s.contextStops)
+        c.disposeUIResources()
+    }
+
     fun testApplyRejectsOutOfRange() = assertRejected(ColorStops(0, 50, 60), ColorStops(75, 90, 97))
 
     fun testReplacedExternallyOffersReconnectAndKeep() {

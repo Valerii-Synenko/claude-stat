@@ -161,7 +161,7 @@ object WidgetText {
     fun resetsIn(d: Duration): String {
         val x = if (d.isNegative) Duration.ZERO else d
         return when {
-            x.toDays() >= 1 -> message("duration.days", x.toDays().toString())
+            x.toDays() >= 1 -> message("duration.days", x.toDays())
             x.toHours() >= 1 -> message("duration.hoursMinutes", x.toHours().toString(), x.toMinutesPart().toString())
             else -> message("duration.minutes", x.toMinutes().toString())
         }

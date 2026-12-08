@@ -29,6 +29,11 @@ class PluginDescriptorTest {
         }
     }
 
+    @Test fun ukrainianStatusNamesTheUkrainianButton() {
+        val uk = bundle("ClaudeStatBundle_uk")
+        assertTrue(uk.getProperty("settings.status.notConnected").contains(uk.getProperty("settings.connect")))
+    }
+
     /** A lone '&' is a mnemonic marker in display names and silently disappears. */
     @Test fun noLoneAmpersandInBundles() {
         for (b in listOf(bundle("ClaudeStatBundle"), bundle("ClaudeStatBundle_uk"))) {

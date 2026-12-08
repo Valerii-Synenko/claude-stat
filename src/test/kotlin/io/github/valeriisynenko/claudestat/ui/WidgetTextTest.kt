@@ -100,6 +100,11 @@ class WidgetTextTest {
         assertTrue(v.tooltipHtml, v.tooltipHtml.contains("7-day limit"))
     }
 
+    @Test fun oneDayIsSingular() {
+        assertEquals("1 day", WidgetText.resetsIn(Duration.ofHours(30)))
+        assertEquals("4 days", WidgetText.resetsIn(Duration.ofHours(100)))
+    }
+
     @Test fun tokensFormat() {
         assertEquals("880k", WidgetText.tokens(880_000))
         assertEquals("1M", WidgetText.tokens(1_000_000))
