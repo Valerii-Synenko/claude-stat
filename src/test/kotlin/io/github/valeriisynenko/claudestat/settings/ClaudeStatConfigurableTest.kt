@@ -88,6 +88,16 @@ class ClaudeStatConfigurableTest : BasePlatformTestCase() {
         c.disposeUIResources()
     }
 
+    fun testSavesSubagentRows() {
+        val c = configurable()
+        c.createComponent()
+        c.setSubagentRows(io.github.valeriisynenko.claudestat.ui.SubagentRows(cost = false, used = false))
+        assertTrue(c.isModified)
+        c.apply()
+        assertEquals(io.github.valeriisynenko.claudestat.ui.SubagentRows(cost = false, used = false), ClaudeStatSettings.getInstance().subagentRows)
+        c.disposeUIResources()
+    }
+
     private fun factory(id: String) =
         com.intellij.openapi.wm.StatusBarWidgetFactory.EP_NAME.extensionList.first { it.id == id }
 

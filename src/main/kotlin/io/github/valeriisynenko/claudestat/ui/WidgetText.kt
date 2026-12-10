@@ -36,6 +36,8 @@ data class IndicatorView(
     val subagentsDir: Path? = null,
     /** Where custom agent definitions live, project first. */
     val agentDirs: List<Path> = emptyList(),
+    /** Which rows a subagent's details popup shows. */
+    val subagentRows: SubagentRows = SubagentRows(),
 )
 
 enum class LimitKind { FIVE_HOUR, SEVEN_DAY }

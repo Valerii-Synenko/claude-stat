@@ -27,5 +27,6 @@ class ClaudeStatSettingsTest {
         org.junit.Assert.assertEquals(io.github.valeriisynenko.claudestat.ui.BarDisplay(bar = true, percent = true), s.barDisplay)
         org.junit.Assert.assertEquals(io.github.valeriisynenko.claudestat.ui.ContextRows(), s.contextRows)
         org.junit.Assert.assertTrue(s.contextRows.subagents)
+        org.junit.Assert.assertEquals(io.github.valeriisynenko.claudestat.ui.SubagentRows(), s.subagentRows)
     }
 }

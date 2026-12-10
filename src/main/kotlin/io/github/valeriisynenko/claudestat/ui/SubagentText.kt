@@ -15,20 +15,8 @@ import java.time.Instant
 object SubagentText {
     private const val TOP_TOOLS = 6
 
-    /**
-     * "Subagents (36) · ~$4.80 of session cost"; the sum covers priced agents only and is left out when none is priced.
-     * Checked 2026-12-10: Claude Code's session `cost.total_cost_usd` already includes subagents (session 516256cc:
-     * main transcript alone ≈ 66% of it, main + subagents ≈ 87%), so this is a share, not an extra amount.
-     */
-    fun header(agents: List<SubagentInfo>): String {
-        val title = message("subagent.header", agents.size)
-        val costs = agents.mapNotNull(::cost)
-        if (costs.isEmpty()) return title
-        val text = message("subagent.header.cost", title, WidgetText.cost(costs.sum()))
-        // Agents that used tokens but have no price are left out of the sum; say so rather than look complete.
-        val unpriced = agents.count { cost(it) == null && it.usage.byModel.values.any { u -> u.total > 0 } }
-        return if (unpriced == 0) text else message("subagent.header.partial", text, unpriced)
-    }
+    /** "Subagents (36)". */
+    fun header(agents: List<SubagentInfo>): String = message("subagent.header", agents.size)
 
     fun cost(a: SubagentInfo): Double? = ModelPricing.cost(a.usage.byModel)
 
@@ -40,9 +28,9 @@ object SubagentText {
 
     fun running(a: SubagentInfo): Boolean = !a.finished
 
-    fun detailsHtml(a: SubagentInfo, now: Instant): String {
+    fun detailsHtml(a: SubagentInfo, now: Instant, show: SubagentRows = SubagentRows()): String {
         val rows = ArrayList<Pair<String, String>>()
-        model(a)?.let { rows += message("tooltip.model") to esc(it) }
+        if (show.model) model(a)?.let { rows += message("tooltip.model") to esc(it) }
         val u = a.usage.byModel.values.fold(TokenUsage()) { x, y -> x + y }
         if (a.usage.byModel.isNotEmpty()) {
             val breakdown = message(
@@ -52,26 +40,26 @@ object SubagentText {
                 WidgetText.tokens(u.cacheWrite5m + u.cacheWrite1h),
                 WidgetText.tokens(u.cacheRead),
             )
-            rows += message("tooltip.tokens") to esc(WidgetText.tokens(u.total)) + "<br>" + muted(esc(breakdown))
+            if (show.tokens) rows += message("tooltip.tokens") to esc(WidgetText.tokens(u.total)) + "<br>" + muted(esc(breakdown))
             val c = cost(a)
-            rows += message("tooltip.cost") to if (c != null) {
+            if (show.cost) rows += message("tooltip.cost") to if (c != null) {
                 esc(WidgetText.cost(c))
             } else {
                 val unknown = a.usage.byModel.keys.filter { ModelPricing.cost(it, u) == null }.joinToString(", ")
                 esc("—") + " " + muted(esc(message("subagent.priceUnknown", unknown)))
             }
         }
-        a.usage.firstAt?.let { first ->
+        if (show.time) a.usage.firstAt?.let { first ->
             val end = if (running(a)) now else a.usage.lastAt ?: first
             val d = duration(Duration.between(first, end))
             rows += message("subagent.time") to esc(if (running(a)) message("subagent.withNote", d, message("subagent.running")) else d)
         }
-        rows += message("subagent.type") to esc(listOfNotNull(a.agentType, typeKind(a)).joinToString(" · "))
-        rows += message("subagent.rights") to esc(rights(a.rights))
-        if (a.usage.toolCounts.isNotEmpty()) rows += message("subagent.used") to esc(used(a.usage.toolCounts))
+        if (show.type) rows += message("subagent.type") to esc(listOfNotNull(a.agentType, typeKind(a)).joinToString(" · "))
+        if (show.rights) rows += message("subagent.rights") to esc(rights(a.rights))
+        if (show.used && a.usage.toolCounts.isNotEmpty()) rows += message("subagent.used") to esc(used(a.usage.toolCounts))
         val status = message(if (running(a)) "subagent.running" else "subagent.finished") +
             (if (a.background) " · " + message("subagent.background") else "")
-        rows += message("subagent.status") to esc(status)
+        if (show.status) rows += message("subagent.status") to esc(status)
         return "<html>" + WidgetText.table(rows) + "</html>"
     }
 

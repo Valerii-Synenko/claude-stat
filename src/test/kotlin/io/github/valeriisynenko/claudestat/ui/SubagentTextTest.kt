@@ -30,18 +30,19 @@ class SubagentTextTest {
     )
 
     @Test
-    fun headerSumsKnownOnly() {
+    fun headerIsCountOnly() {
         val unknown = agent(byModel = mapOf("claude-foo-9" to TokenUsage(input = 1)))
-        assertEquals("Subagents (3) · ~$8.00 of session cost (1 unpriced)", SubagentText.header(listOf(agent(), agent(), unknown)))
+        assertEquals("Subagents (3)", SubagentText.header(listOf(agent(), agent(), unknown)))
     }
 
     @Test
-    fun headerAllPricedHasNoNote() =
-        assertEquals("Subagents (2) · ~$8.00 of session cost", SubagentText.header(listOf(agent(), agent())))
-
-    @Test
-    fun headerWithoutKnownCost() =
-        assertEquals("Subagents (1)", SubagentText.header(listOf(agent(byModel = emptyMap()))))
+    fun hiddenRowsAreLeftOut() {
+        val html = SubagentText.detailsHtml(agent(), now, SubagentRows(cost = false, rights = false))
+        assertFalse(html, html.contains("~$4.00"))
+        assertFalse(html, html.contains("built-in: standard tool set"))
+        assertTrue(html, html.contains("Opus 5.5"))
+        assertTrue(html, html.contains("4 min 12 s"))
+    }
 
     @Test
     fun modelFromTranscriptBeatsMeta() = assertEquals("Opus 5.5", SubagentText.model(agent(metaModel = "sonnet")))

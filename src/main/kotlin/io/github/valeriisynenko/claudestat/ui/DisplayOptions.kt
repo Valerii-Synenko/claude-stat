@@ -14,3 +14,15 @@ data class ContextRows(
     val cost: Boolean = true,
     val subagents: Boolean = true,
 )
+
+/** Optional rows of one subagent's details popup. */
+data class SubagentRows(
+    val model: Boolean = true,
+    val tokens: Boolean = true,
+    val cost: Boolean = true,
+    val time: Boolean = true,
+    val type: Boolean = true,
+    val rights: Boolean = true,
+    val used: Boolean = true,
+    val status: Boolean = true,
+)

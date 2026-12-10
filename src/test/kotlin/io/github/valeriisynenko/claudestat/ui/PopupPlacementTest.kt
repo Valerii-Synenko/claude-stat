@@ -15,12 +15,13 @@ class PopupPlacementTest {
 
     private val screen = Rectangle(0, 0, 1920, 1080)
 
-    @Test fun rightWhenFits() =
-        assertEquals(Point(1006, 500), PopupPlacement.beside(Rectangle(600, 500, 400, 300), Dimension(300, 200), screen, gap = 6))
+    // Bottom edges line up, so the side popup sits on the same line as the details popup, above the status bar.
+    @Test fun rightWhenFitsBottomAligned() =
+        assertEquals(Point(1006, 800 - 200), PopupPlacement.beside(Rectangle(600, 500, 400, 300), Dimension(300, 200), screen, gap = 6))
 
     @Test fun leftAtRightEdge() =
-        assertEquals(Point(1500 - 6 - 300, 500), PopupPlacement.beside(Rectangle(1500, 500, 400, 300), Dimension(300, 200), screen, gap = 6))
+        assertEquals(Point(1500 - 6 - 300, 800 - 200), PopupPlacement.beside(Rectangle(1500, 500, 400, 300), Dimension(300, 200), screen, gap = 6))
 
-    @Test fun clampedToBottom() =
-        assertEquals(Point(1006, 1080 - 200), PopupPlacement.beside(Rectangle(600, 1000, 400, 80), Dimension(300, 200), screen, gap = 6))
+    @Test fun tallerThanAnchorGrowsUpwardButStaysOnScreen() =
+        assertEquals(Point(1006, 0), PopupPlacement.beside(Rectangle(600, 100, 400, 200), Dimension(300, 500), screen, gap = 6))
 }

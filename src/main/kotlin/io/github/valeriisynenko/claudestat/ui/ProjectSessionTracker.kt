@@ -168,7 +168,12 @@ class ProjectSessionTracker(private val project: Project, private val cs: Corout
         val display = settings.barDisplay
         val subagentsDir = if (settings.contextRows.subagents) current?.subagentsDir() else null
         _context.value = WidgetText.context(current, others, over, ctxS, now, bridge, overridden, settings.contextRows)
-            .copy(display = display, subagentsDir = subagentsDir, agentDirs = if (subagentsDir != null) agentDirs(current) else emptyList())
+            .copy(
+                display = display,
+                subagentsDir = subagentsDir,
+                agentDirs = if (subagentsDir != null) agentDirs(current) else emptyList(),
+                subagentRows = settings.subagentRows,
+            )
         val limits = LimitsResolver.resolve(all, now)
         _fiveHour.value = WidgetText.limit(LimitKind.FIVE_HOUR, limits.fiveHour, limits.updatedAt, limS, now).copy(display = display)
         _sevenDay.value = WidgetText.limit(LimitKind.SEVEN_DAY, limits.sevenDay, limits.updatedAt, limS, now).copy(display = display)

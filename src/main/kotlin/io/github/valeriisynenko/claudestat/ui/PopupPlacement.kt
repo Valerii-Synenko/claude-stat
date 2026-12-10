@@ -11,13 +11,13 @@ internal object PopupPlacement {
         Point(widgetWidth / 2 - popup.width / 2, -popup.height - gap)
 
     /**
-     * Screen position for a popup next to [anchor] (the details popup, with `y` at the clicked row): to the right when it
-     * fits on [screen], else to the left; vertically kept on screen.
+     * Screen position for a popup next to [anchor] (the details popup): to the right when it fits on [screen], else to
+     * the left. Bottom edges line up, so both popups sit on one line above the status bar; a taller popup grows upward.
      */
     fun beside(anchor: Rectangle, popup: Dimension, screen: Rectangle, gap: Int): Point {
         val right = anchor.x + anchor.width + gap
         val x = if (right + popup.width <= screen.x + screen.width) right else anchor.x - gap - popup.width
-        val y = anchor.y.coerceAtMost(screen.y + screen.height - popup.height).coerceAtLeast(screen.y)
+        val y = (anchor.y + anchor.height - popup.height).coerceAtLeast(screen.y)
         return Point(x, y)
     }
 }

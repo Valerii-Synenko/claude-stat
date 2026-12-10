@@ -19,9 +19,13 @@ import io.github.valeriisynenko.claudestat.ui.CONTEXT_WIDGET_ID
 import io.github.valeriisynenko.claudestat.ui.FIVE_HOUR_WIDGET_ID
 import io.github.valeriisynenko.claudestat.ui.SEVEN_DAY_WIDGET_ID
 import io.github.valeriisynenko.claudestat.ui.ContextRows
+import io.github.valeriisynenko.claudestat.ui.SubagentRows
 import com.intellij.ui.dsl.builder.columns
 import com.intellij.ui.dsl.builder.Panel
 import com.intellij.ui.dsl.builder.panel
+import com.intellij.ui.components.JBCheckBox
+import com.intellij.ui.dsl.builder.selected
+import com.intellij.ui.dsl.builder.Cell
 import javax.swing.Icon
 import java.awt.Component
 import java.awt.Graphics
@@ -47,6 +51,14 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
     private var rowModel = true
     private var rowCost = true
     private var rowSubagents = true
+    private var subModel = true
+    private var subTokens = true
+    private var subCost = true
+    private var subTime = true
+    private var subType = true
+    private var subRights = true
+    private var subUsed = true
+    private var subStatus = true
     private var ctxYellow = 0
     private var ctxOrange = 0
     private var ctxRed = 0
@@ -77,6 +89,7 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
         val st = ClaudeStatSettings.getInstance()
         setLocalDisplay(st.barDisplay)
         setLocalRows(st.contextRows)
+        setLocalSubagentRows(st.subagentRows)
         showCtxWidget = widgetEnabled(CONTEXT_WIDGET_ID)
         showFiveHourWidget = widgetEnabled(FIVE_HOUR_WIDGET_ID)
         showSevenDayWidget = widgetEnabled(SEVEN_DAY_WIDGET_ID)
@@ -109,6 +122,13 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
     private fun localDisplay() = BarDisplay(showBar, showPercent)
     private fun localRows() = ContextRows(rowFull, rowTokens, rowModel, rowCost, rowSubagents)
 
+    private fun setLocalSubagentRows(r: SubagentRows) {
+        subModel = r.model; subTokens = r.tokens; subCost = r.cost; subTime = r.time
+        subType = r.type; subRights = r.rights; subUsed = r.used; subStatus = r.status
+    }
+
+    private fun localSubagentRows() = SubagentRows(subModel, subTokens, subCost, subTime, subType, subRights, subUsed, subStatus)
+
     private fun local() = ColorStops(ctxYellow, ctxOrange, ctxRed) to ColorStops(limYellow, limOrange, limRed)
 
     override fun createComponent() = run {
@@ -139,7 +159,20 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
                 row { checkBox(ClaudeStatBundle.message("tooltip.tokens")).bindSelected(::rowTokens) }
                 row { checkBox(ClaudeStatBundle.message("tooltip.model")).bindSelected(::rowModel) }
                 row { checkBox(ClaudeStatBundle.message("tooltip.cost")).bindSelected(::rowCost) }
-                row { checkBox(ClaudeStatBundle.message("tooltip.subagents")).bindSelected(::rowSubagents) }
+            }
+            group(ClaudeStatBundle.message("settings.group.subagents")) {
+                lateinit var show: Cell<JBCheckBox>
+                row { show = checkBox(ClaudeStatBundle.message("settings.subagents.show")).bindSelected(::rowSubagents) }
+                indent {
+                    row { comment(ClaudeStatBundle.message("settings.hint.subagents")) }
+                    for ((key, prop) in listOf(
+                        "tooltip.model" to ::subModel, "tooltip.tokens" to ::subTokens, "tooltip.cost" to ::subCost,
+                        "subagent.time" to ::subTime, "subagent.type" to ::subType, "subagent.rights" to ::subRights,
+                        "subagent.used" to ::subUsed, "subagent.status" to ::subStatus,
+                    )) {
+                        row { checkBox(ClaudeStatBundle.message(key)).bindSelected(prop) }.enabledIf(show.selected)
+                    }
+                }
             }
             group(ClaudeStatBundle.message("settings.group.bridge")) {
                 row {
@@ -197,7 +230,7 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
         panel?.apply()
         val s = ClaudeStatSettings.getInstance()
         val (ctx, lim) = local()
-        return ctx != s.contextStops || lim != s.limitStops || localDisplay() != s.barDisplay || localRows() != s.contextRows ||
+        return ctx != s.contextStops || lim != s.limitStops || localDisplay() != s.barDisplay || localRows() != s.contextRows || localSubagentRows() != s.subagentRows ||
             localWidgets() != savedWidgets()
     }
 
@@ -226,6 +259,14 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
         s.ctxShowModel = rowModel
         s.ctxShowCost = rowCost
         s.ctxShowSubagents = rowSubagents
+        s.subShowModel = subModel
+        s.subShowTokens = subTokens
+        s.subShowCost = subCost
+        s.subShowTime = subTime
+        s.subShowType = subType
+        s.subShowRights = subRights
+        s.subShowUsed = subUsed
+        s.subShowStatus = subStatus
         setWidgetEnabled(CONTEXT_WIDGET_ID, showCtxWidget)
         setWidgetEnabled(FIVE_HOUR_WIDGET_ID, showFiveHourWidget)
         setWidgetEnabled(SEVEN_DAY_WIDGET_ID, showSevenDayWidget)
@@ -260,6 +301,10 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
 
     internal fun setContextRows(r: ContextRows) {
         setLocalRows(r); panel?.reset()
+    }
+
+    internal fun setSubagentRows(r: SubagentRows) {
+        setLocalSubagentRows(r); panel?.reset()
     }
 
     /** Test hook: types [text] into stop field [index] (0..5) as a user would. */

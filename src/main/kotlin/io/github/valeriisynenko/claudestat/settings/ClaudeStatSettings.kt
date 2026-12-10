@@ -12,6 +12,7 @@ import io.github.valeriisynenko.claudestat.ui.CONTEXT_WIDGET_ID
 import io.github.valeriisynenko.claudestat.ui.FIVE_HOUR_WIDGET_ID
 import io.github.valeriisynenko.claudestat.ui.SEVEN_DAY_WIDGET_ID
 import io.github.valeriisynenko.claudestat.ui.ContextRows
+import io.github.valeriisynenko.claudestat.ui.SubagentRows
 
 @State(name = "ClaudeStatSettings", storages = [Storage("claudeStat.xml")])
 @Service(Service.Level.APP)
@@ -34,6 +35,14 @@ class ClaudeStatSettings : SimplePersistentStateComponent<ClaudeStatSettings.Sta
         var ctxShowModel by property(true)
         var ctxShowCost by property(true)
         var ctxShowSubagents by property(true)
+        var subShowModel by property(true)
+        var subShowTokens by property(true)
+        var subShowCost by property(true)
+        var subShowTime by property(true)
+        var subShowType by property(true)
+        var subShowRights by property(true)
+        var subShowUsed by property(true)
+        var subShowStatus by property(true)
     }
 
     val contextStops: ColorStops get() = ColorStops(state.ctxYellow, state.ctxOrange, state.ctxRed)
@@ -56,6 +65,10 @@ class ClaudeStatSettings : SimplePersistentStateComponent<ClaudeStatSettings.Sta
     val barDisplay: BarDisplay get() = BarDisplay(state.showBar, state.showPercent)
     val contextRows: ContextRows
         get() = ContextRows(state.ctxShowFull, state.ctxShowTokens, state.ctxShowModel, state.ctxShowCost, state.ctxShowSubagents)
+    val subagentRows: SubagentRows
+        get() = with(state) {
+            SubagentRows(subShowModel, subShowTokens, subShowCost, subShowTime, subShowType, subShowRights, subShowUsed, subShowStatus)
+        }
 
 
     companion object {
