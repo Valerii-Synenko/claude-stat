@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.awt.Dimension
 import java.awt.Point
+import java.awt.Rectangle
 
 class PopupPlacementTest {
     @Test fun centeredAboveWidgetWithGap() =
@@ -11,4 +12,15 @@ class PopupPlacementTest {
 
     @Test fun narrowPopupStillCentered() =
         assertEquals(Point(10, -46), PopupPlacement.above(widgetWidth = 100, popup = Dimension(80, 40), gap = 6))
+
+    private val screen = Rectangle(0, 0, 1920, 1080)
+
+    @Test fun rightWhenFits() =
+        assertEquals(Point(1006, 500), PopupPlacement.beside(Rectangle(600, 500, 400, 300), Dimension(300, 200), screen, gap = 6))
+
+    @Test fun leftAtRightEdge() =
+        assertEquals(Point(1500 - 6 - 300, 500), PopupPlacement.beside(Rectangle(1500, 500, 400, 300), Dimension(300, 200), screen, gap = 6))
+
+    @Test fun clampedToBottom() =
+        assertEquals(Point(1006, 1080 - 200), PopupPlacement.beside(Rectangle(600, 1000, 400, 80), Dimension(300, 200), screen, gap = 6))
 }
