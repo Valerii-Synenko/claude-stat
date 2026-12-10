@@ -32,8 +32,12 @@ class SubagentTextTest {
     @Test
     fun headerSumsKnownOnly() {
         val unknown = agent(byModel = mapOf("claude-foo-9" to TokenUsage(input = 1)))
-        assertEquals("Subagents (3) · ~$8.00 of session cost", SubagentText.header(listOf(agent(), agent(), unknown)))
+        assertEquals("Subagents (3) · ~$8.00 of session cost (1 unpriced)", SubagentText.header(listOf(agent(), agent(), unknown)))
     }
+
+    @Test
+    fun headerAllPricedHasNoNote() =
+        assertEquals("Subagents (2) · ~$8.00 of session cost", SubagentText.header(listOf(agent(), agent())))
 
     @Test
     fun headerWithoutKnownCost() =

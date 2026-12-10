@@ -57,4 +57,11 @@ class ModelPricingTest {
         assertEquals(TokenUsage(11, 22, 33, 44, 55), s)
         assertEquals(165L, s.total)
     }
+
+    @Test
+    fun zeroUsageUnknownModelDoesNotBlankCost() = assertEquals(
+        4.0,
+        ModelPricing.cost(mapOf("claude-opus-5-5" to TokenUsage(input = million), "<synthetic>" to TokenUsage()))!!,
+        1e-9,
+    )
 }

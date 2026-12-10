@@ -23,7 +23,11 @@ object SubagentText {
     fun header(agents: List<SubagentInfo>): String {
         val title = message("subagent.header", agents.size)
         val costs = agents.mapNotNull(::cost)
-        return if (costs.isEmpty()) title else message("subagent.header.cost", title, WidgetText.cost(costs.sum()))
+        if (costs.isEmpty()) return title
+        val text = message("subagent.header.cost", title, WidgetText.cost(costs.sum()))
+        // Agents that used tokens but have no price are left out of the sum; say so rather than look complete.
+        val unpriced = agents.count { cost(it) == null && it.usage.byModel.values.any { u -> u.total > 0 } }
+        return if (unpriced == 0) text else message("subagent.header.partial", text, unpriced)
     }
 
     fun cost(a: SubagentInfo): Double? = ModelPricing.cost(a.usage.byModel)

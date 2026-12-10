@@ -25,8 +25,9 @@ class TranscriptAccumulatorTest {
         write5m: Int = 33217,
         tools: List<String> = emptyList(),
         breakdown: Boolean = true,
+        blockIds: List<String> = tools.indices.map { "$id-$it" },
     ): String {
-        val content = tools.joinToString(",") { """{"type":"tool_use","id":"t","name":"$it","input":{}}""" }
+        val content = tools.indices.joinToString(",") { """{"type":"tool_use","id":"${blockIds[it]}","name":"${tools[it]}","input":{}}""" }
         val cache = if (breakdown) ""","cache_creation":{"ephemeral_5m_input_tokens":$write5m,"ephemeral_1h_input_tokens":0}""" else ""
         return """{"type":"assistant","timestamp":"$ts","message":{"id":"$id","model":"$model","content":[$content],""" +
             """"usage":{"input_tokens":$input,"output_tokens":$output,"cache_creation_input_tokens":$write5m,"cache_read_input_tokens":0$cache}}}"""
@@ -105,5 +106,22 @@ class TranscriptAccumulatorTest {
     fun cacheCreationWithoutBreakdownIs5m() {
         val u = TranscriptAccumulator(file(assistant("m1", write5m = 900, breakdown = false))).read()
         assertEquals(900L, u.byModel[haiku]!!.cacheWrite5m)
+    }
+
+    @Test
+    fun toolBlocksAcrossLinesOfOneMessageAllCounted() {
+        // One reply written as two lines, each carrying a different tool_use block; a repeated line adds nothing.
+        val f = file(
+            assistant("m1", tools = listOf("Read"), blockIds = listOf("b1")),
+            assistant("m1", tools = listOf("Grep"), blockIds = listOf("b2")),
+            assistant("m1", tools = listOf("Grep"), blockIds = listOf("b2")),
+        )
+        assertEquals(mapOf("Read" to 1, "Grep" to 1), TranscriptAccumulator(f).read().toolCounts)
+    }
+
+    @Test
+    fun syntheticRepliesIgnored() {
+        val f = file(assistant("m1", output = 5), assistant("s1", model = "<synthetic>", input = 0, output = 0, write5m = 0))
+        assertEquals(setOf(haiku), TranscriptAccumulator(f).read().byModel.keys)
     }
 }

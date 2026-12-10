@@ -51,10 +51,12 @@ object ModelPricing {
             u.cacheWrite1h * r.input * 2.0 + u.cacheRead * r.cacheRead) / 1_000_000.0
     }
 
+    /** Sum over models; null when nothing was used or a model that used tokens has no price. */
     fun cost(byModel: Map<String, TokenUsage>): Double? {
-        if (byModel.isEmpty()) return null
+        val used = byModel.filterValues { it.total > 0 }
+        if (used.isEmpty()) return null
         var sum = 0.0
-        for ((model, u) in byModel) sum += cost(model, u) ?: return null
+        for ((model, u) in used) sum += cost(model, u) ?: return null
         return sum
     }
 

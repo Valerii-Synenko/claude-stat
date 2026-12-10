@@ -30,10 +30,13 @@ data class AgentUsage(
 /**
  * Reads a subagent's JSONL transcript incrementally: only bytes appended since the last [read] are parsed, and a
  * line without its trailing newline waits for the next call. One reply is often written as several lines with the
- * same `message.id` and repeated usage, so the last record per id wins. Not thread-safe; one instance per file.
+ * same `message.id`: usage is repeated (the last record wins), while each line may carry different content blocks
+ * (tool calls are merged by block id). `<synthetic>` replies (API errors, interruptions) are skipped.
+ * Not thread-safe; one instance per file.
  */
 class TranscriptAccumulator(private val file: Path) {
-    private class Reply(val model: String, val usage: TokenUsage, val tools: List<String>)
+    /** [tools]: `tool_use` block id → name, merged across all lines of the reply. */
+    private class Reply(val model: String, val usage: TokenUsage, val tools: LinkedHashMap<String, String>)
 
     private var offset = 0L
     private var size = -1L
@@ -102,7 +105,7 @@ class TranscriptAccumulator(private val file: Path) {
         if (o.str("type") != "assistant") return
         val msg = o.obj("message") ?: return
         val id = msg.str("id") ?: return
-        val model = msg.str("model") ?: return
+        val model = msg.str("model")?.takeIf { it != SYNTHETIC } ?: return
         val u = msg.obj("usage")
         val breakdown = u?.obj("cache_creation")
         val usage = TokenUsage(
@@ -112,9 +115,12 @@ class TranscriptAccumulator(private val file: Path) {
             cacheWrite1h = breakdown.long("ephemeral_1h_input_tokens"),
             cacheRead = u.long("cache_read_input_tokens"),
         )
-        val tools = msg.get("content")?.takeIf { it.isJsonArray }?.asJsonArray
-            ?.mapNotNull { b -> b.takeIf { it.isJsonObject }?.asJsonObject?.takeIf { it.str("type") == "tool_use" }?.str("name") }
-            ?: emptyList()
+        val tools = replies[id]?.tools ?: LinkedHashMap()
+        msg.get("content")?.takeIf { it.isJsonArray }?.asJsonArray?.forEachIndexed { i, b ->
+            val block = b.takeIf { it.isJsonObject }?.asJsonObject?.takeIf { it.str("type") == "tool_use" } ?: return@forEachIndexed
+            val name = block.str("name") ?: return@forEachIndexed
+            tools[block.str("id") ?: "#$i"] = name
+        }
         replies[id] = Reply(model, usage, tools)
     }
 
@@ -126,8 +132,12 @@ class TranscriptAccumulator(private val file: Path) {
 
     private fun toolCounts(): Map<String, Int> {
         val m = LinkedHashMap<String, Int>()
-        for (r in replies.values) for (t in r.tools) m[t] = (m[t] ?: 0) + 1
+        for (r in replies.values) for (t in r.tools.values) m[t] = (m[t] ?: 0) + 1
         return m
+    }
+
+    private companion object {
+        const val SYNTHETIC = "<synthetic>"
     }
 
     private fun JsonObject.obj(k: String): JsonObject? = get(k)?.takeIf { it.isJsonObject }?.asJsonObject
