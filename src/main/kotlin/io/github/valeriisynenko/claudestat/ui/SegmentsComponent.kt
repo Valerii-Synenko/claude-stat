@@ -26,6 +26,9 @@ import com.intellij.util.ui.JBFont
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import java.awt.Color
+import java.awt.Component
+import java.awt.event.MouseEvent
+import com.intellij.ide.IdeEventQueue
 import java.awt.Dimension
 import java.awt.Font
 import java.awt.Graphics
@@ -38,9 +41,22 @@ internal sealed interface Segment {
     data class Bar(val percent: Int, val color: Color) : Segment
 }
 
+/** A live component shown under the details text of a popup; disposed when the popup closes. */
+internal interface PopupExtra {
+    val component: JComponent
+
+    /** True when [c] belongs to this extra or to a popup it opened. */
+    fun owns(c: Component?): Boolean
+
+    fun dispose()
+}
+
+/** Builds a [PopupExtra] for a popup body of the given width; the callback re-packs the popup after a size change. */
+internal typealias ExtraFactory = (width: Int, relayout: () -> Unit) -> PopupExtra?
+
 private const val POPUP_PLACE = "StatClaudePopup"
-private val POPUP_BACKGROUND = JBColor.namedColor("Notification.background", JBColor(0xFFFFFF, 0x393B40))
-private val POPUP_FOREGROUND = JBColor.namedColor("Notification.foreground", JBColor(0x000000, 0xDFE1E5))
+internal val POPUP_BACKGROUND = JBColor.namedColor("Notification.background", JBColor(0xFFFFFF, 0x393B40))
+internal val POPUP_FOREGROUND = JBColor.namedColor("Notification.foreground", JBColor(0x000000, 0xDFE1E5))
 
 internal object WidgetColors {
     val BAR_TRACK: Color = JBColor(Color(0xDFE1E5), Color(0x43454A))
@@ -74,24 +90,60 @@ internal class SegmentsComponent : JComponent() {
 
     private var detailsHtml = ""
     private var detailsTitle = ""
+    private var extraKey: Any? = null
+    private var extraFactory: ExtraFactory? = null
     private var popup: JBPopup? = null
     private var popupLabel: JBLabel? = null
+    private var popupBody: JPanel? = null
+    private var extra: PopupExtra? = null
     private var lastClosedAt = 0L
     private val popupGap get() = JBUI.scale(6)
 
-    fun update(segments: List<Segment>, stale: Boolean, tooltipHtml: String, title: String) {
+    /**
+     * [extraFactory] adds a live component under the details text (the Subagents list); it is rebuilt when [extraKey]
+     * changes while the popup is open.
+     */
+    fun update(
+        segments: List<Segment>,
+        stale: Boolean,
+        tooltipHtml: String,
+        title: String,
+        extraKey: Any? = null,
+        extraFactory: ExtraFactory? = null,
+    ) {
         this.segments = segments
         this.stale = stale
         detailsHtml = tooltipHtml
         detailsTitle = title
+        val keyChanged = extraKey != this.extraKey
+        this.extraKey = extraKey
+        this.extraFactory = extraFactory
         popupLabel?.text = tooltipHtml
+        if (keyChanged && popup?.isVisible == true) replaceExtra()
+        relayoutPopup()
+        revalidate()
+        repaint()
+    }
+
+    /** Content changed while open: resize and re-anchor so the popup stays centred just above the widget. */
+    private fun relayoutPopup() {
         popup?.takeIf { it.isVisible }?.let { p ->
-            // Content changed while open: resize and re-anchor so the popup stays centred just above the widget.
             p.pack(true, true)
             p.setLocation(RelativePoint(this, PopupPlacement.above(width, p.size, popupGap)).screenPoint)
         }
-        revalidate()
-        repaint()
+    }
+
+    private fun replaceExtra() {
+        val body = popupBody ?: return
+        extra?.let { body.remove(it.component); it.dispose() }
+        extra = createExtra()
+        extra?.let { body.add(it.component, BorderLayout.CENTER) }
+        body.revalidate()
+    }
+
+    private fun createExtra(): PopupExtra? {
+        val width = popupLabel?.preferredSize?.width ?: return null
+        return extraFactory?.invoke(width, ::relayoutPopup)
     }
 
     /** Opens the details popup above the widget, or closes it when it is open (click, not hover). */
@@ -104,69 +156,56 @@ internal class SegmentsComponent : JComponent() {
             foreground = POPUP_FOREGROUND
             border = JBUI.Borders.empty(4, 12, 10, 12)
         }
+        val body = JPanel(BorderLayout()).apply {
+            isOpaque = false
+            add(label, BorderLayout.NORTH)
+        }
+        popupLabel = label
+        popupBody = body
+        extra = createExtra()
+        extra?.let { body.add(it.component, BorderLayout.CENTER) }
         val p = JBPopupFactory.getInstance()
-            .createComponentPopupBuilder(popupContent(label), null)
+            .createComponentPopupBuilder(popupFrame(detailsTitle, body, settingsAction(), ::closePopup), null)
             .setRequestFocus(false)
             .setFocusable(false)
             .setCancelOnClickOutside(true)
+            // A click inside the subagent popup is "outside" this one, but must not close it.
+            .setCancelCallback { !clickInsideExtra() }
             .setMovable(false)
             .setResizable(false)
             .createPopup()
         p.addListener(object : JBPopupListener {
             override fun onClosed(event: LightweightWindowEvent) {
                 lastClosedAt = System.currentTimeMillis()
+                extra?.dispose()
+                extra = null
                 popup = null
                 popupLabel = null
+                popupBody = null
             }
         })
         popup = p
-        popupLabel = label
         p.show(RelativePoint(this, PopupPlacement.above(width, p.content.preferredSize, popupGap)))
         // The header adds height; re-anchor with the real size so the popup sits just above the widget.
         p.setLocation(RelativePoint(this, PopupPlacement.above(width, p.size, popupGap)).screenPoint)
+    }
+
+    private fun clickInsideExtra(): Boolean {
+        val e = IdeEventQueue.getInstance().trueCurrentEvent as? MouseEvent ?: return false
+        return extra?.owns(e.component) == true
     }
 
     fun closePopup() {
         popup?.cancel()
     }
 
-    /**
-     * Notification-grey panel with our own header: a bright left-aligned title (as in IDE notifications), then
-     * ⚙ (plugin settings) and × (close) with the IDE's standard hover.
-     */
-    private fun popupContent(body: JComponent): JComponent {
-        val settings = object : DumbAwareAction(ClaudeStatBundle.message("popup.settings"), null, AllIcons.General.GearPlain) {
+    private fun settingsAction() =
+        object : DumbAwareAction(ClaudeStatBundle.message("popup.settings"), null, AllIcons.General.GearPlain) {
             override fun actionPerformed(e: AnActionEvent) {
                 closePopup()
                 ShowSettingsUtil.getInstance().showSettingsDialog(null as Project?, ClaudeStatConfigurable::class.java)
             }
         }
-        val close = object : DumbAwareAction(ClaudeStatBundle.message("popup.close"), null, AllIcons.Actions.Close) {
-            override fun actionPerformed(e: AnActionEvent) = closePopup()
-        }
-        fun button(a: AnAction) =
-            ActionButton(a, a.templatePresentation.clone(), POPUP_PLACE, ActionToolbar.DEFAULT_MINIMUM_BUTTON_SIZE)
-        val buttons = JPanel(FlowLayout(FlowLayout.RIGHT, 0, 0)).apply {
-            isOpaque = false
-            add(button(settings))
-            add(button(close))
-        }
-        val title = JBLabel(detailsTitle, SwingConstants.LEFT).apply {
-            font = JBFont.label().biggerOn(1f).asBold()
-            foreground = POPUP_FOREGROUND
-        }
-        val header = JPanel(BorderLayout()).apply {
-            isOpaque = false
-            border = JBUI.Borders.empty(6, 12, 0, 6)
-            add(title, BorderLayout.CENTER)
-            add(buttons, BorderLayout.EAST)
-        }
-        return JPanel(BorderLayout()).apply {
-            background = POPUP_BACKGROUND
-            add(header, BorderLayout.NORTH)
-            add(body, BorderLayout.CENTER)
-        }
-    }
 
     private fun textFont(): Font {
         val base = JBFont.label()
@@ -228,5 +267,37 @@ internal class SegmentsComponent : JComponent() {
         } finally {
             g2.dispose()
         }
+    }
+}
+
+/**
+ * Notification-grey panel with our own header: a bright left-aligned title (as in IDE notifications), then
+ * ⚙ ([settings], when given) and × ([close]) with the IDE's standard hover.
+ */
+internal fun popupFrame(title: String, body: JComponent, settings: AnAction?, close: () -> Unit): JComponent {
+    val closeAction = object : DumbAwareAction(ClaudeStatBundle.message("popup.close"), null, AllIcons.Actions.Close) {
+        override fun actionPerformed(e: AnActionEvent) = close()
+    }
+    fun button(a: AnAction) =
+        ActionButton(a, a.templatePresentation.clone(), POPUP_PLACE, ActionToolbar.DEFAULT_MINIMUM_BUTTON_SIZE)
+    val buttons = JPanel(FlowLayout(FlowLayout.RIGHT, 0, 0)).apply {
+        isOpaque = false
+        settings?.let { add(button(it)) }
+        add(button(closeAction))
+    }
+    val titleLabel = JBLabel(title, SwingConstants.LEFT).apply {
+        font = JBFont.label().biggerOn(1f).asBold()
+        foreground = POPUP_FOREGROUND
+    }
+    val header = JPanel(BorderLayout()).apply {
+        isOpaque = false
+        border = JBUI.Borders.empty(6, 12, 0, 6)
+        add(titleLabel, BorderLayout.CENTER)
+        add(buttons, BorderLayout.EAST)
+    }
+    return JPanel(BorderLayout()).apply {
+        background = POPUP_BACKGROUND
+        add(header, BorderLayout.NORTH)
+        add(body, BorderLayout.CENTER)
     }
 }

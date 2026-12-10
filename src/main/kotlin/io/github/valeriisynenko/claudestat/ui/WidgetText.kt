@@ -11,6 +11,7 @@ import io.github.valeriisynenko.claudestat.logic.ColorStops
 import io.github.valeriisynenko.claudestat.logic.colorPosition
 import io.github.valeriisynenko.claudestat.logic.formatAge
 import io.github.valeriisynenko.claudestat.logic.isStale
+import java.nio.file.Path
 import java.time.Duration
 import java.time.Instant
 
@@ -31,6 +32,10 @@ data class IndicatorView(
     /** Popup header, e.g. "Context Window" or "5-hour limit". */
     val title: String,
     val display: BarDisplay = BarDisplay(),
+    /** The shown session's `subagents/` directory when the Subagents row is on; null hides the section. */
+    val subagentsDir: Path? = null,
+    /** Where custom agent definitions live, project first. */
+    val agentDirs: List<Path> = emptyList(),
 )
 
 enum class LimitKind { FIVE_HOUR, SEVEN_DAY }

@@ -46,7 +46,10 @@ class ContextWidget(private val project: Project) : CustomStatusBarWidget {
     private fun render(v: IndicatorView) {
         view = v
         component.cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
-        component.update(segmentsOf(v), v.stale, v.tooltipHtml, v.title)
+        val dir = v.subagentsDir
+        component.update(segmentsOf(v), v.stale, v.tooltipHtml, v.title, dir, dir?.let { d ->
+            { width, relayout -> SubagentsPanel(project, d, v.agentDirs, width, relayout) }
+        })
     }
 
     private fun connect() {

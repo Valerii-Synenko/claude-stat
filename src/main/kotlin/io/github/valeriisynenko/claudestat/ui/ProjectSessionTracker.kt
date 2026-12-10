@@ -24,6 +24,8 @@ import io.github.valeriisynenko.claudestat.bridge.ProjectOverrideDetector
 import io.github.valeriisynenko.claudestat.data.ClaudePaths
 import io.github.valeriisynenko.claudestat.data.SessionSnapshot
 import io.github.valeriisynenko.claudestat.data.SessionStore
+import io.github.valeriisynenko.claudestat.data.SubagentInfo
+import io.github.valeriisynenko.claudestat.data.SubagentScanner
 import io.github.valeriisynenko.claudestat.logic.LimitsResolver
 import io.github.valeriisynenko.claudestat.logic.OTHER_SESSION_WINDOW
 import io.github.valeriisynenko.claudestat.logic.SessionSelector
@@ -33,7 +35,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -119,8 +125,17 @@ class ProjectSessionTracker(private val project: Project, private val cs: Corout
     }
 
     /** Runs [block] on the EDT for each emission of [flow] until the returned job is cancelled or the project closes. */
-    internal fun <T> collectOnEdt(flow: StateFlow<T>, block: (T) -> Unit): Job =
+    internal fun <T> collectOnEdt(flow: Flow<T>, block: (T) -> Unit): Job =
         cs.launch(Dispatchers.EDT) { flow.collect { block(it) } }
+
+    /** The session's subagents, scanned now and then every 2 s on a background thread, while collected. */
+    internal fun subagents(dir: Path, agentDirs: List<Path>): Flow<List<SubagentInfo>> = flow {
+        val scanner = SubagentScanner(dir, agentDirs)
+        while (true) {
+            emit(scanner.scan())
+            delay(SUBAGENT_SCAN_MS)
+        }
+    }.flowOn(Dispatchers.IO).distinctUntilChanged()
 
     private fun recompute(snapshots: Map<String, SessionSnapshot>, file: VirtualFile?, terminalFocused: Boolean) {
         val now = Instant.now()
@@ -151,10 +166,24 @@ class ProjectSessionTracker(private val project: Project, private val cs: Corout
         val over = SessionSelector.overThreshold(others, ctxS.yellow, now)
 
         val display = settings.barDisplay
-        _context.value = WidgetText.context(current, others, over, ctxS, now, bridge, overridden, settings.contextRows).copy(display = display)
+        val subagentsDir = if (settings.contextRows.subagents) current?.subagentsDir() else null
+        _context.value = WidgetText.context(current, others, over, ctxS, now, bridge, overridden, settings.contextRows)
+            .copy(display = display, subagentsDir = subagentsDir, agentDirs = if (subagentsDir != null) agentDirs(current) else emptyList())
         val limits = LimitsResolver.resolve(all, now)
         _fiveHour.value = WidgetText.limit(LimitKind.FIVE_HOUR, limits.fiveHour, limits.updatedAt, limS, now).copy(display = display)
         _sevenDay.value = WidgetText.limit(LimitKind.SEVEN_DAY, limits.sevenDay, limits.updatedAt, limS, now).copy(display = display)
+    }
+
+    /** Custom agent definitions: the session's project `.claude/agents` first, then the user's. */
+    private fun agentDirs(snap: SessionSnapshot?): List<Path> {
+        val project = (snap?.projectDir ?: snap?.cwd)?.let {
+            try {
+                Path.of(it, ".claude", "agents")
+            } catch (_: InvalidPathException) {
+                null
+            }
+        }
+        return listOfNotNull(project, ClaudePaths().claudeDir.resolve("agents"))
     }
 
     private fun projectRoot(): Path? = try {
@@ -166,6 +195,7 @@ class ProjectSessionTracker(private val project: Project, private val cs: Corout
     companion object {
         private const val TERMINAL_TOOL_WINDOW_ID = "Terminal"
         private const val TICK_MS = 60_000L
+        private const val SUBAGENT_SCAN_MS = 2_000L
         private val LOG = logger<ProjectSessionTracker>()
 
         fun getInstance(project: Project): ProjectSessionTracker = project.service()
