@@ -1,5 +1,6 @@
 package io.github.valeriisynenko.claudestat.ui
 
+import com.intellij.ide.IdeEventQueue
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.popup.JBPopup
 import com.intellij.openapi.ui.popup.JBPopupFactory
@@ -58,6 +59,7 @@ internal class SubagentsPanel(
     private val rows: SubagentRows,
     bodyWidth: Int,
     private val relayout: () -> Unit,
+    private val closeHost: () -> Unit,
 ) : PopupExtra {
     private val width = maxOf(bodyWidth, JBUI.scale(MIN_WIDTH))
 
@@ -110,6 +112,8 @@ internal class SubagentsPanel(
     private var side: JBPopup? = null
     private var sideLabel: JBLabel? = null
     private var sideId: String? = null
+    /** Set while we close the side popup ourselves (×, re-click, another agent), so the outside-click rule is skipped. */
+    private var closingOnPurpose = false
     private val job: Job = ProjectSessionTracker.getInstance(project).collectOnEdt(
         ProjectSessionTracker.getInstance(project).subagents(dir, agentDirs),
         ::render,
@@ -173,7 +177,19 @@ internal class SubagentsPanel(
             .createComponentPopupBuilder(popupFrame(agent.name.take(TITLE_MAX), label, null, ::closeSide), null)
             .setRequestFocus(false)
             .setFocusable(false)
-            .setCancelOnClickOutside(false)
+            // The IDE sends a click outside only to the topmost popup, so this one decides for both: a click in the
+            // details popup (e.g. another agent) keeps it open; a click anywhere else closes both.
+            .setCancelOnClickOutside(true)
+            .setCancelCallback {
+                if (closingOnPurpose) {
+                    true
+                } else if (clickInsideHost()) {
+                    false
+                } else {
+                    SwingUtilities.invokeLater(closeHost)
+                    true
+                }
+            }
             .setMovable(false)
             .setResizable(false)
             .createPopup()
@@ -209,13 +225,24 @@ internal class SubagentsPanel(
         return PopupPlacement.beside(bounds, size, ScreenUtil.getScreenRectangle(bounds.location), JBUI.scale(6))
     }
 
+    private fun clickInsideHost(): Boolean {
+        val c = (IdeEventQueue.getInstance().trueCurrentEvent as? MouseEvent)?.component ?: return false
+        val host = SwingUtilities.getRoot(list) ?: return false
+        return SwingUtilities.getRoot(c) === host
+    }
+
     private fun closeSide() {
         val p = side ?: return
         side = null
         sideLabel = null
         sideId = null
         list.clearSelection()
-        p.cancel()
+        closingOnPurpose = true
+        try {
+            p.cancel()
+        } finally {
+            closingOnPurpose = false
+        }
     }
 
     override fun owns(c: Component?): Boolean {

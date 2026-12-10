@@ -51,8 +51,11 @@ internal interface PopupExtra {
     fun dispose()
 }
 
-/** Builds a [PopupExtra] for a popup body of the given width; the callback re-packs the popup after a size change. */
-internal typealias ExtraFactory = (width: Int, relayout: () -> Unit) -> PopupExtra?
+/**
+ * Builds a [PopupExtra] for a popup body of the given width; [relayout] re-packs the popup after a size change and
+ * [closeHost] closes it (for a click outside both the popup and a popup the extra opened).
+ */
+internal typealias ExtraFactory = (width: Int, relayout: () -> Unit, closeHost: () -> Unit) -> PopupExtra?
 
 private const val POPUP_PLACE = "StatClaudePopup"
 internal val POPUP_BACKGROUND = JBColor.namedColor("Notification.background", JBColor(0xFFFFFF, 0x393B40))
@@ -146,7 +149,7 @@ internal class SegmentsComponent : JComponent() {
 
     private fun createExtra(): PopupExtra? {
         val width = popupLabel?.preferredSize?.width ?: return null
-        return extraFactory?.invoke(width, ::relayoutPopup)
+        return extraFactory?.invoke(width, ::relayoutPopup, ::closePopup)
     }
 
     /** Opens the details popup above the widget, or closes it when it is open (click, not hover). */
