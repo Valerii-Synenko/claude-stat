@@ -8,6 +8,7 @@ import com.intellij.openapi.ui.popup.LightweightWindowEvent
 import com.intellij.openapi.util.IconLoader
 import com.intellij.ui.AnimatedIcon
 import com.intellij.ui.CollectionListModel
+import com.intellij.ui.JBColor
 import com.intellij.ui.ScreenUtil
 import com.intellij.ui.awt.RelativePoint
 import com.intellij.ui.components.JBLabel
@@ -41,6 +42,9 @@ import javax.swing.ScrollPaneConstants
 import javax.swing.SwingUtilities
 
 private val SUBAGENT_ICON = IconLoader.getIcon("/icons/subagent.svg", SubagentsPanel::class.java)
+
+// Popup.separatorColor matches the notification-grey background in some themes, which hides the line.
+private val SEPARATOR_COLOR = JBColor(0xDFE1E5, 0x4E5157)
 
 /**
  * The Subagents section of the Context Window popup: a separator, "Subagents (n)", a scrollable list of agent names
@@ -281,7 +285,7 @@ internal class SubagentsPanel(
 
         override fun paintComponent(g: Graphics) {
             val i = insets
-            g.color = JBUI.CurrentTheme.Popup.separatorColor()
+            g.color = SEPARATOR_COLOR
             g.fillRect(i.left, i.top, width - i.left - i.right, JBUI.scale(1))
         }
     }
