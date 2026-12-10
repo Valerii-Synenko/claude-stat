@@ -20,4 +20,13 @@ class BundleParityTest {
         assertFalse(en.isEmpty())
         assertEquals(en, uk)
     }
+
+    /** The IDE runs a message through MessageFormat only when it has parameters, so `''` would show up literally. */
+    @Test
+    fun testNoDoubledApostropheWithoutParameters() {
+        for (name in listOf("messages/ClaudeStatBundle.properties", "messages/ClaudeStatBundle_uk.properties")) {
+            val bad = load(name).entries.filter { (_, v) -> v.toString().let { !it.contains('{') && it.contains("''") } }.map { it.key }
+            assertEquals("$name: $bad", emptyList<Any>(), bad)
+        }
+    }
 }

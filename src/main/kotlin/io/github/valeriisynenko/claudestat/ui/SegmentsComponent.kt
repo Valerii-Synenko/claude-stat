@@ -128,6 +128,9 @@ internal class SegmentsComponent : JComponent() {
     /** Content changed while open: resize and re-anchor so the popup stays centred just above the widget. */
     private fun relayoutPopup() {
         popup?.takeIf { it.isVisible }?.let { p ->
+            // pack() caps the height at the distance from the popup's top to the screen bottom, and this popup sits on
+            // the status bar: move it up to the new height first, or a growing popup gets cut off.
+            p.setLocation(RelativePoint(this, PopupPlacement.above(width, p.content.preferredSize, popupGap)).screenPoint)
             p.pack(true, true)
             p.setLocation(RelativePoint(this, PopupPlacement.above(width, p.size, popupGap)).screenPoint)
         }

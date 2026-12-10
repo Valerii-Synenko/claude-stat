@@ -56,9 +56,11 @@ internal class SubagentsPanel(
     dir: Path,
     agentDirs: List<Path>,
     private val rows: SubagentRows,
-    private val width: Int,
+    bodyWidth: Int,
     private val relayout: () -> Unit,
 ) : PopupExtra {
+    private val width = maxOf(bodyWidth, JBUI.scale(MIN_WIDTH))
+
     private val header = JBLabel().apply {
         font = JBFont.label().biggerOn(1f).asBold()
         foreground = POPUP_FOREGROUND
@@ -67,7 +69,10 @@ internal class SubagentsPanel(
     private val model = CollectionListModel<SubagentInfo>()
     private var hovered = -1
     private val list = object : JBList<SubagentInfo>(model) {
-        override fun getToolTipText(e: MouseEvent): String? = rowAt(e.point)?.let { model.getElementAt(it).name }
+        // Only for names cut off with "…".
+        override fun getToolTipText(e: MouseEvent): String? = rowAt(e.point)?.takeIf { i ->
+            cellRenderer.getListCellRendererComponent(this, model.getElementAt(i), i, false, false).preferredSize.width > width
+        }?.let { model.getElementAt(it).name }
 
         override fun getScrollableTracksViewportWidth() = true
     }.apply {
@@ -192,6 +197,8 @@ internal class SubagentsPanel(
 
     /** Beside the details popup, bottom edges level, so neither covers the status bar. */
     private fun placeSide(p: JBPopup) {
+        // pack() caps the height at the distance to the screen bottom from the current top; move first.
+        p.setLocation(position(p.content.preferredSize))
         p.pack(true, true)
         p.setLocation(position(p.size))
     }
@@ -292,6 +299,7 @@ internal class SubagentsPanel(
 
     private companion object {
         const val VISIBLE_ROWS = 8
+        const val MIN_WIDTH = 320
         const val TITLE_MAX = 60
     }
 }
