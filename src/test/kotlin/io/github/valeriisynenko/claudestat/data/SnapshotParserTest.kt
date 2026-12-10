@@ -101,4 +101,18 @@ class SnapshotParserTest {
         val s = SnapshotParser.parse(load("full.json"), java.time.Instant.EPOCH)!!
         org.junit.Assert.assertEquals(7.0139151, s.costUsd!!, 1e-9)
     }
+
+    @Test
+    fun transcriptPathParsed() = assertEquals("/tmp/transcript.jsonl", parse("full.json")!!.transcriptPath)
+
+    @Test
+    fun transcriptPathMissingIsNull() = assertNull(parse("one-window.json")!!.transcriptPath)
+
+    @Test
+    fun subagentsDirFromTranscript() =
+        assertEquals(java.nio.file.Path.of("/tmp/transcript/subagents"), parse("full.json")!!.subagentsDir())
+
+    @Test
+    fun subagentsDirNullForNonJsonl() =
+        assertNull(parse("full.json")!!.copy(transcriptPath = "x.txt").subagentsDir())
 }
