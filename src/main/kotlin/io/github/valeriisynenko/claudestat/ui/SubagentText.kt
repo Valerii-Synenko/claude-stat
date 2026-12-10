@@ -15,7 +15,11 @@ import java.time.Instant
 object SubagentText {
     private const val TOP_TOOLS = 6
 
-    /** "Subagents (36) · ~$4.80"; the sum covers priced agents only and is left out when none is priced. */
+    /**
+     * "Subagents (36) · ~$4.80 of session cost"; the sum covers priced agents only and is left out when none is priced.
+     * Checked 2026-12-10: Claude Code's session `cost.total_cost_usd` already includes subagents (session 516256cc:
+     * main transcript alone ≈ 66% of it, main + subagents ≈ 87%), so this is a share, not an extra amount.
+     */
     fun header(agents: List<SubagentInfo>): String {
         val title = message("subagent.header", agents.size)
         val costs = agents.mapNotNull(::cost)
