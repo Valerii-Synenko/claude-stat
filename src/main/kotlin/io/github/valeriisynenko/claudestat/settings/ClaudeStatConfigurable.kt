@@ -46,6 +46,7 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
     private var rowTokens = true
     private var rowModel = true
     private var rowCost = true
+    private var rowSubagents = true
     private var ctxYellow = 0
     private var ctxOrange = 0
     private var ctxRed = 0
@@ -102,11 +103,11 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
 
     private fun setLocalRows(r: ContextRows) {
         rowFull = r.full; rowTokens = r.tokens
-        rowModel = r.model; rowCost = r.cost
+        rowModel = r.model; rowCost = r.cost; rowSubagents = r.subagents
     }
 
     private fun localDisplay() = BarDisplay(showBar, showPercent)
-    private fun localRows() = ContextRows(rowFull, rowTokens, rowModel, rowCost)
+    private fun localRows() = ContextRows(rowFull, rowTokens, rowModel, rowCost, rowSubagents)
 
     private fun local() = ColorStops(ctxYellow, ctxOrange, ctxRed) to ColorStops(limYellow, limOrange, limRed)
 
@@ -138,6 +139,7 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
                 row { checkBox(ClaudeStatBundle.message("tooltip.tokens")).bindSelected(::rowTokens) }
                 row { checkBox(ClaudeStatBundle.message("tooltip.model")).bindSelected(::rowModel) }
                 row { checkBox(ClaudeStatBundle.message("tooltip.cost")).bindSelected(::rowCost) }
+                row { checkBox(ClaudeStatBundle.message("tooltip.subagents")).bindSelected(::rowSubagents) }
             }
             group(ClaudeStatBundle.message("settings.group.bridge")) {
                 row {
@@ -223,6 +225,7 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
         s.ctxShowTokens = rowTokens
         s.ctxShowModel = rowModel
         s.ctxShowCost = rowCost
+        s.ctxShowSubagents = rowSubagents
         setWidgetEnabled(CONTEXT_WIDGET_ID, showCtxWidget)
         setWidgetEnabled(FIVE_HOUR_WIDGET_ID, showFiveHourWidget)
         setWidgetEnabled(SEVEN_DAY_WIDGET_ID, showSevenDayWidget)

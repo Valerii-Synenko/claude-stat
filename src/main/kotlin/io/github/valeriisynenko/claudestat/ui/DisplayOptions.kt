@@ -12,4 +12,5 @@ data class ContextRows(
     val tokens: Boolean = true,
     val model: Boolean = true,
     val cost: Boolean = true,
+    val subagents: Boolean = true,
 )

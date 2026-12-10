@@ -33,6 +33,7 @@ class ClaudeStatSettings : SimplePersistentStateComponent<ClaudeStatSettings.Sta
         var ctxShowTokens by property(true)
         var ctxShowModel by property(true)
         var ctxShowCost by property(true)
+        var ctxShowSubagents by property(true)
     }
 
     val contextStops: ColorStops get() = ColorStops(state.ctxYellow, state.ctxOrange, state.ctxRed)
@@ -54,7 +55,7 @@ class ClaudeStatSettings : SimplePersistentStateComponent<ClaudeStatSettings.Sta
 
     val barDisplay: BarDisplay get() = BarDisplay(state.showBar, state.showPercent)
     val contextRows: ContextRows
-        get() = ContextRows(state.ctxShowFull, state.ctxShowTokens, state.ctxShowModel, state.ctxShowCost)
+        get() = ContextRows(state.ctxShowFull, state.ctxShowTokens, state.ctxShowModel, state.ctxShowCost, state.ctxShowSubagents)
 
 
     companion object {

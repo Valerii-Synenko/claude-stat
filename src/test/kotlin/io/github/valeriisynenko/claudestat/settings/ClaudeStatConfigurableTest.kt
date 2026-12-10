@@ -80,11 +80,11 @@ class ClaudeStatConfigurableTest : BasePlatformTestCase() {
         val c = configurable()
         c.createComponent()
         c.setBarDisplay(io.github.valeriisynenko.claudestat.ui.BarDisplay(bar = false, percent = true))
-        c.setContextRows(io.github.valeriisynenko.claudestat.ui.ContextRows(cost = false, tokens = false))
+        c.setContextRows(io.github.valeriisynenko.claudestat.ui.ContextRows(cost = false, tokens = false, subagents = false))
         c.apply()
         val s = ClaudeStatSettings.getInstance()
         assertEquals(io.github.valeriisynenko.claudestat.ui.BarDisplay(bar = false, percent = true), s.barDisplay)
-        assertEquals(io.github.valeriisynenko.claudestat.ui.ContextRows(cost = false, tokens = false), s.contextRows)
+        assertEquals(io.github.valeriisynenko.claudestat.ui.ContextRows(cost = false, tokens = false, subagents = false), s.contextRows)
         c.disposeUIResources()
     }
 

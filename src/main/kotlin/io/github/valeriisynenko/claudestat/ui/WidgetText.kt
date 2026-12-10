@@ -153,7 +153,7 @@ object WidgetText {
         "<font color='#${ColorUtil.toHex(WidgetColors.at(position))}'>\u25CF</font>&nbsp;"
 
     /** Two-column table: muted keys, aligned values. Values must already be escaped HTML. */
-    private fun table(rows: List<Pair<String, String>>): String {
+    internal fun table(rows: List<Pair<String, String>>): String {
         val muted = ColorUtil.toHex(UIUtil.getContextHelpForeground())
         return "<table cellpadding='0' cellspacing='0'>" + rows.joinToString("") { (k, v) ->
             "<tr><td valign='top' nowrap><font color='#$muted'>${esc(k)}</font>&nbsp;&nbsp;&nbsp;&nbsp;</td><td>$v</td></tr>"
