@@ -53,6 +53,22 @@ intellijPlatform {
             // untilBuild intentionally not set
         }
     }
+    // Secrets come from the environment (GitHub Actions secrets in release.yml); see
+    // https://plugins.jetbrains.com/docs/intellij/plugin-signing.html
+    signing {
+        certificateChain = providers.environmentVariable("CERTIFICATE_CHAIN")
+        privateKey = providers.environmentVariable("PRIVATE_KEY")
+        password = providers.environmentVariable("PRIVATE_KEY_PASSWORD")
+    }
+
+    publishing {
+        token = providers.environmentVariable("PUBLISH_TOKEN")
+        // A pre-release version such as 0.2.0-beta.1 goes to the "beta" channel; a plain version goes to Stable.
+        channels = providers.provider {
+            listOf(project.version.toString().substringAfter('-', "").substringBefore('.').ifEmpty { "default" })
+        }
+    }
+
     pluginVerification {
         ides {
             recommended()
