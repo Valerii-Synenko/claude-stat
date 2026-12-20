@@ -14,7 +14,6 @@ import com.intellij.ui.ScreenUtil
 import com.intellij.ui.awt.RelativePoint
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBList
-import com.intellij.ui.components.JBScrollBar
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.util.ui.JBFont
 import com.intellij.util.ui.JBUI
@@ -37,6 +36,7 @@ import java.time.Instant
 import javax.swing.JComponent
 import javax.swing.JList
 import javax.swing.JPanel
+import javax.swing.JScrollBar
 import javax.swing.ListCellRenderer
 import javax.swing.ListSelectionModel
 import javax.swing.ScrollPaneConstants
@@ -89,9 +89,9 @@ internal class SubagentsPanel(
     // more agents are below.
     private val scroll = JBScrollPane(list).apply {
         horizontalScrollBarPolicy = ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER
-        verticalScrollBar = object : JBScrollBar(VERTICAL) {
-            override fun updateUI() = setUI(createDefaultUI())
-        }
+        verticalScrollBar = object : JScrollBar(VERTICAL) {
+            override fun updateUI() = setUI(ThinScrollBarUI())
+        }.apply { isOpaque = false }
         border = JBUI.Borders.empty()
         isOpaque = false
         viewport.isOpaque = false
