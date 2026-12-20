@@ -9,6 +9,7 @@ import com.intellij.openapi.ui.DialogPanel
 import com.intellij.openapi.ui.Messages
 import com.intellij.ui.dsl.builder.COLUMNS_SHORT
 import com.intellij.ui.dsl.builder.bindIntText
+import com.intellij.ui.dsl.builder.bind
 import com.intellij.ui.dsl.builder.bindSelected
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.ProjectManager
@@ -26,7 +27,6 @@ import com.intellij.ui.dsl.builder.Panel
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.dsl.builder.selected
-import com.intellij.ui.dsl.builder.MutableProperty
 import com.intellij.ui.dsl.builder.Cell
 import javax.swing.Icon
 import java.awt.Component
@@ -155,11 +155,16 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
                 row { checkBox(ClaudeStatBundle.message("settings.widget.fiveHour")).bindSelected(::showFiveHourWidget) }
                 row { checkBox(ClaudeStatBundle.message("settings.widget.sevenDay")).bindSelected(::showSevenDayWidget) }
                 lateinit var bar: Cell<JBCheckBox>
-                row {
-                    bar = checkBox(ClaudeStatBundle.message("settings.showBar")).bindSelected(::showBar)
-                    segmentedButton(BarStyle.entries) { text = ClaudeStatBundle.message("settings.barStyle." + it.name.lowercase()) }
-                        .bind(MutableProperty({ barStyle }, { barStyle = it ?: BarStyle.LINE }))
-                        .enabledIf(bar.selected)
+                row { bar = checkBox(ClaudeStatBundle.message("settings.showBar")).bindSelected(::showBar) }
+                // Radio buttons, not segmentedButton: its bind() overloads differ between 253 and 262 (NoSuchMethodError).
+                indent {
+                    buttonsGroup {
+                        row {
+                            for (style in BarStyle.entries) {
+                                radioButton(ClaudeStatBundle.message("settings.barStyle." + style.name.lowercase()), style)
+                            }
+                        }.enabledIf(bar.selected)
+                    }.bind(::barStyle)
                 }
                 row { checkBox(ClaudeStatBundle.message("settings.showPercent")).bindSelected(::showPercent) }
             }
