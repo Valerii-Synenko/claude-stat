@@ -312,11 +312,16 @@ class BridgeInstallerTest {
         assertNoOriginalSaved()
     }
 
-    private fun runWindowsE2e(exe: List<String>) {
+    /**
+     * Runs the saved statusLine command the way a shell would: from a script file. Passing the command as one
+     * ProcessBuilder argument does not work on Windows, where Java does not escape the quotes inside it.
+     */
+    private fun runWindowsE2e(exe: List<String>, scriptName: String) {
         val inst = BridgeInstaller(paths, isWindows = true)
         inst.connect()
         val cmd = settings().getAsJsonObject("statusLine").get("command").asString
-        val p = ProcessBuilder(exe + cmd).redirectErrorStream(true).start()
+        val script = Files.writeString(home.resolve(scriptName), cmd + "\n")
+        val p = ProcessBuilder(exe + script.toString()).redirectErrorStream(true).start()
         p.outputStream.use { it.write("""{"session_id":"win-1","x":1}""".toByteArray()) }
         val output = String(p.inputStream.readBytes())
         assertTrue("bridge did not finish in 60 s", p.waitFor(60, TimeUnit.SECONDS))
@@ -331,12 +336,15 @@ class BridgeInstallerTest {
     @Test
     fun windowsEndToEndViaGitBash() {
         assumeTrue("Windows only", hostWindows)
-        runWindowsE2e(listOf(CiGate.require("Git Bash", CiGate.gitBash()), "-c"))
+        runWindowsE2e(listOf(CiGate.require("Git Bash", CiGate.gitBash())), "statusline.sh")
     }
 
     @Test
     fun windowsEndToEndViaPowerShell() {
         assumeTrue("Windows only", hostWindows)
-        runWindowsE2e(listOf(CiGate.require("PowerShell", CiGate.powerShell()), "-NoProfile", "-Command"))
+        runWindowsE2e(
+            listOf(CiGate.require("PowerShell", CiGate.powerShell()), "-NoProfile", "-ExecutionPolicy", "Bypass", "-File"),
+            "statusline.ps1",
+        )
     }
 }
