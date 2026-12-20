@@ -1,5 +1,7 @@
 # Stat Claude
 
+![Build](https://github.com/Valerii-Synenko/claude-stat/workflows/Build/badge.svg)
+
 <!-- Plugin description -->
 See how much of your Claude Code budget is left — right in the IDE status bar.
 
@@ -71,3 +73,14 @@ Manually: open `~/.claude/settings.json`, replace the `statusLine` entry with th
 ```
 
 CI runs the tests on Linux, macOS and Windows.
+
+## Credits
+
+- Claude and Claude Code are products of [Anthropic](https://www.anthropic.com). All product names and marks belong to their owners; this plugin is not affiliated with or endorsed by Anthropic.
+
+## License
+
+[Apache License 2.0](LICENSE)
+
+---
+Plugin based on the [IntelliJ Platform Plugin Template](https://github.com/JetBrains/intellij-platform-plugin-template).
