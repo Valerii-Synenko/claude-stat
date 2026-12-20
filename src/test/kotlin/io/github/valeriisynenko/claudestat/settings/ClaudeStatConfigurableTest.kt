@@ -88,6 +88,20 @@ class ClaudeStatConfigurableTest : BasePlatformTestCase() {
         c.disposeUIResources()
     }
 
+    fun testSavesRingStyle() {
+        val ring = io.github.valeriisynenko.claudestat.ui.BarDisplay(style = io.github.valeriisynenko.claudestat.ui.BarStyle.RING)
+        val c = configurable()
+        c.createComponent()
+        c.setBarDisplay(ring)
+        assertTrue(c.isModified)
+        c.apply()
+        val s = ClaudeStatSettings.getInstance()
+        assertEquals(ring, s.barDisplay)
+        c.setBarDisplay(io.github.valeriisynenko.claudestat.ui.BarDisplay())
+        c.apply()
+        c.disposeUIResources()
+    }
+
     fun testSavesSubagentRows() {
         val c = configurable()
         c.createComponent()

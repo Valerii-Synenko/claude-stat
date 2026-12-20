@@ -8,6 +8,7 @@ import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.service
 import io.github.valeriisynenko.claudestat.logic.ColorStops
 import io.github.valeriisynenko.claudestat.ui.BarDisplay
+import io.github.valeriisynenko.claudestat.ui.BarStyle
 import io.github.valeriisynenko.claudestat.ui.CONTEXT_WIDGET_ID
 import io.github.valeriisynenko.claudestat.ui.FIVE_HOUR_WIDGET_ID
 import io.github.valeriisynenko.claudestat.ui.SEVEN_DAY_WIDGET_ID
@@ -30,6 +31,8 @@ class ClaudeStatSettings : SimplePersistentStateComponent<ClaudeStatSettings.Sta
         var showSevenDayWidget by property(true)
         var showBar by property(true)
         var showPercent by property(true)
+        /** [BarStyle] name; an unknown value reads as LINE. */
+        var barStyle by string(BarStyle.LINE.name)
         var ctxShowFull by property(true)
         var ctxShowTokens by property(true)
         var ctxShowModel by property(true)
@@ -62,7 +65,8 @@ class ClaudeStatSettings : SimplePersistentStateComponent<ClaudeStatSettings.Sta
         }
     }
 
-    val barDisplay: BarDisplay get() = BarDisplay(state.showBar, state.showPercent)
+    val barDisplay: BarDisplay
+        get() = BarDisplay(state.showBar, state.showPercent, BarStyle.entries.firstOrNull { it.name == state.barStyle } ?: BarStyle.LINE)
     val contextRows: ContextRows
         get() = ContextRows(state.ctxShowFull, state.ctxShowTokens, state.ctxShowModel, state.ctxShowCost, state.ctxShowSubagents)
     val subagentRows: SubagentRows

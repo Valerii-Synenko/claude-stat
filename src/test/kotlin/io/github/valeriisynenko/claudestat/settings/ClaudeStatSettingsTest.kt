@@ -28,5 +28,20 @@ class ClaudeStatSettingsTest {
         org.junit.Assert.assertEquals(io.github.valeriisynenko.claudestat.ui.ContextRows(), s.contextRows)
         org.junit.Assert.assertTrue(s.contextRows.subagents)
         org.junit.Assert.assertEquals(io.github.valeriisynenko.claudestat.ui.SubagentRows(), s.subagentRows)
+        assertEquals(io.github.valeriisynenko.claudestat.ui.BarStyle.LINE, s.barDisplay.style)
+    }
+
+    @Test fun unknownBarStyleFallsBackToLine() {
+        val xml = JDOMUtil.load("""<State><option name="barStyle" value="SPIRAL"/></State>""")
+        val s = ClaudeStatSettings()
+        s.loadState(XmlSerializer.deserialize(xml, ClaudeStatSettings.State::class.java))
+        assertEquals(io.github.valeriisynenko.claudestat.ui.BarStyle.LINE, s.barDisplay.style)
+    }
+
+    @Test fun storedRingStyleIsRead() {
+        val xml = JDOMUtil.load("""<State><option name="barStyle" value="RING"/></State>""")
+        val s = ClaudeStatSettings()
+        s.loadState(XmlSerializer.deserialize(xml, ClaudeStatSettings.State::class.java))
+        assertEquals(io.github.valeriisynenko.claudestat.ui.BarStyle.RING, s.barDisplay.style)
     }
 }

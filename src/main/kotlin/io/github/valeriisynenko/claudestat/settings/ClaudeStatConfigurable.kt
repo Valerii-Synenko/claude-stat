@@ -15,6 +15,7 @@ import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.wm.StatusBarWidgetFactory
 import com.intellij.openapi.wm.impl.status.widget.StatusBarWidgetsManager
 import io.github.valeriisynenko.claudestat.ui.BarDisplay
+import io.github.valeriisynenko.claudestat.ui.BarStyle
 import io.github.valeriisynenko.claudestat.ui.CONTEXT_WIDGET_ID
 import io.github.valeriisynenko.claudestat.ui.FIVE_HOUR_WIDGET_ID
 import io.github.valeriisynenko.claudestat.ui.SEVEN_DAY_WIDGET_ID
@@ -25,6 +26,7 @@ import com.intellij.ui.dsl.builder.Panel
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.dsl.builder.selected
+import com.intellij.ui.dsl.builder.MutableProperty
 import com.intellij.ui.dsl.builder.Cell
 import javax.swing.Icon
 import java.awt.Component
@@ -46,6 +48,7 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
     private var showSevenDayWidget = true
     private var showBar = true
     private var showPercent = true
+    private var barStyle = BarStyle.LINE
     private var rowFull = true
     private var rowTokens = true
     private var rowModel = true
@@ -111,7 +114,7 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
     private fun savedWidgets() = Triple(widgetEnabled(CONTEXT_WIDGET_ID), widgetEnabled(FIVE_HOUR_WIDGET_ID), widgetEnabled(SEVEN_DAY_WIDGET_ID))
 
     private fun setLocalDisplay(d: BarDisplay) {
-        showBar = d.bar; showPercent = d.percent
+        showBar = d.bar; showPercent = d.percent; barStyle = d.style
     }
 
     private fun setLocalRows(r: ContextRows) {
@@ -119,7 +122,7 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
         rowModel = r.model; rowCost = r.cost; rowSubagents = r.subagents
     }
 
-    private fun localDisplay() = BarDisplay(showBar, showPercent)
+    private fun localDisplay() = BarDisplay(showBar, showPercent, barStyle)
     private fun localRows() = ContextRows(rowFull, rowTokens, rowModel, rowCost, rowSubagents)
 
     private fun setLocalSubagentRows(r: SubagentRows) {
@@ -151,7 +154,13 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
                 row { checkBox(ClaudeStatBundle.message("settings.widget.context")).bindSelected(::showCtxWidget) }
                 row { checkBox(ClaudeStatBundle.message("settings.widget.fiveHour")).bindSelected(::showFiveHourWidget) }
                 row { checkBox(ClaudeStatBundle.message("settings.widget.sevenDay")).bindSelected(::showSevenDayWidget) }
-                row { checkBox(ClaudeStatBundle.message("settings.showBar")).bindSelected(::showBar) }
+                lateinit var bar: Cell<JBCheckBox>
+                row {
+                    bar = checkBox(ClaudeStatBundle.message("settings.showBar")).bindSelected(::showBar)
+                    segmentedButton(BarStyle.entries) { text = ClaudeStatBundle.message("settings.barStyle." + it.name.lowercase()) }
+                        .bind(MutableProperty({ barStyle }, { barStyle = it ?: BarStyle.LINE }))
+                        .enabledIf(bar.selected)
+                }
                 row { checkBox(ClaudeStatBundle.message("settings.showPercent")).bindSelected(::showPercent) }
             }
             group(ClaudeStatBundle.message("settings.group.contextDetails")) {
@@ -254,6 +263,7 @@ class ClaudeStatConfigurable(private val paths: ClaudePaths = ClaudePaths()) : C
         val s = ClaudeStatSettings.getInstance().state
         s.showBar = showBar
         s.showPercent = showPercent
+        s.barStyle = barStyle.name
         s.ctxShowFull = rowFull
         s.ctxShowTokens = rowTokens
         s.ctxShowModel = rowModel
