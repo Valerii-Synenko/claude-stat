@@ -15,7 +15,7 @@ internal fun segmentsOf(v: IndicatorView, display: BarDisplay = v.display): List
         out += Segment.Text(ClaudeStatBundle.message("widget.context.none"))
     } else {
         val color = WidgetColors.at(v.colorPosition)
-        if (display.bar) out += Segment.Bar(p, color)
+        if (display.bar) out += Segment.Bar(p, color, display.style)
         if (display.percent || !display.bar) out += Segment.Text("$p%", if (v.colored) color else null)
     }
     if (v.warnOthers) out += Segment.Text(ClaudeStatBundle.message("widget.context.warnOthers"), WidgetColors.at(1.0))

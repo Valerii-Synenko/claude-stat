@@ -25,7 +25,10 @@ import com.intellij.ui.components.JBLabel
 import com.intellij.util.ui.JBFont
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
+import java.awt.BasicStroke
 import java.awt.Color
+import java.awt.geom.Arc2D
+import java.awt.geom.Ellipse2D
 import java.awt.Component
 import java.awt.event.MouseEvent
 import com.intellij.ide.IdeEventQueue
@@ -38,7 +41,7 @@ import javax.swing.JComponent
 
 internal sealed interface Segment {
     data class Text(val text: String, val color: Color? = null) : Segment
-    data class Bar(val percent: Int, val color: Color) : Segment
+    data class Bar(val percent: Int, val color: Color, val style: BarStyle = BarStyle.LINE) : Segment
 }
 
 /** A live component shown under the details text of a popup; disposed when the popup closes. */
@@ -221,13 +224,17 @@ internal class SegmentsComponent : JComponent() {
     private val gap get() = JBUI.scale(4)
     private val barWidth get() = JBUI.scale(44)
     private val barHeight get() = JBUI.scale(6)
+    private val ringSize get() = JBUI.scale(12)
+    private val ringStroke get() = JBUI.scale(2).toFloat()
+
+    private fun widthOf(b: Segment.Bar) = if (b.style == BarStyle.RING) ringSize else barWidth
 
     override fun getPreferredSize(): Dimension {
         val fm = getFontMetrics(textFont())
         val w = segments.sumOf {
             when (it) {
                 is Segment.Text -> fm.stringWidth(it.text)
-                is Segment.Bar -> barWidth
+                is Segment.Bar -> widthOf(it)
             }
         } + gap * maxOf(segments.size - 1, 0)
         val ins = insets
@@ -255,7 +262,10 @@ internal class SegmentsComponent : JComponent() {
                         g2.drawString(s.text, x, baseline)
                         x += fm.stringWidth(s.text)
                     }
-                    is Segment.Bar -> {
+                    is Segment.Bar -> if (s.style == BarStyle.RING) {
+                        paintRing(g2, s, x, if (stale) gray else s.color)
+                        x += ringSize
+                    } else {
                         val y = (height - barHeight) / 2
                         val arc = barHeight
                         g2.color = WidgetColors.BAR_TRACK
@@ -273,6 +283,24 @@ internal class SegmentsComponent : JComponent() {
         } finally {
             g2.dispose()
         }
+    }
+
+    /** Grey track circle, then the filled arc from 12 o'clock clockwise. */
+    private fun paintRing(g2: Graphics2D, s: Segment.Bar, x: Int, color: Color) {
+        val old = g2.stroke
+        g2.stroke = BasicStroke(ringStroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+        val inset = ringStroke / 2
+        val d = ringSize - ringStroke
+        val y = (height - ringSize) / 2
+        val circle = Ellipse2D.Float(x + inset, y + inset, d, d)
+        g2.color = WidgetColors.BAR_TRACK
+        g2.draw(circle)
+        val p = s.percent.coerceIn(0, 100)
+        if (p > 0) {
+            g2.color = color
+            g2.draw(Arc2D.Float(circle.bounds2D, 90f, -360f * p / 100, Arc2D.OPEN))
+        }
+        g2.stroke = old
     }
 }
 

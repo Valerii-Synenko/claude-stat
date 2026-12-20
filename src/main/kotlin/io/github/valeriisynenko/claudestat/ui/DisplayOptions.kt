@@ -1,7 +1,10 @@
 package io.github.valeriisynenko.claudestat.ui
 
+/** Shape of the bar: a horizontal line or a small ring filled clockwise from 12 o'clock. */
+enum class BarStyle { LINE, RING }
+
 /** How each status bar indicator is drawn: a bar, a percentage, or both (at least one is on). */
-data class BarDisplay(val bar: Boolean = true, val percent: Boolean = true)
+data class BarDisplay(val bar: Boolean = true, val percent: Boolean = true, val style: BarStyle = BarStyle.LINE)
 
 /**
  * Optional rows of the Context Window details. The session name, "Updated" and explanatory notes

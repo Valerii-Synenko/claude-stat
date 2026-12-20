@@ -29,4 +29,20 @@ class IndicatorRenderingTest {
         val s = segmentsOf(view(null), BarDisplay(bar = true, percent = false))
         assertEquals(listOf("5h", "—"), s.filterIsInstance<Segment.Text>().map { it.text })
     }
+
+    @Test fun barCarriesRingStyle() {
+        val s = segmentsOf(view(40), BarDisplay(bar = true, percent = true, style = BarStyle.RING))
+        assertEquals(listOf(BarStyle.RING), s.filterIsInstance<Segment.Bar>().map { it.style })
+    }
+
+    @Test fun barDefaultsToLine() {
+        val s = segmentsOf(view(40), BarDisplay())
+        assertEquals(listOf(BarStyle.LINE), s.filterIsInstance<Segment.Bar>().map { it.style })
+    }
+
+    @Test fun ringWithoutBarShowsOnlyPercent() {
+        val s = segmentsOf(view(40), BarDisplay(bar = false, percent = false, style = BarStyle.RING))
+        assertTrue(s.none { it is Segment.Bar })
+        assertTrue(s.any { it is Segment.Text && it.text == "40%" })
+    }
 }
