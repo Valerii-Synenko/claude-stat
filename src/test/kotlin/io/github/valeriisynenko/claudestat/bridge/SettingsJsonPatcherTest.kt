@@ -4,6 +4,7 @@ import com.google.gson.JsonParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Test
 import java.nio.file.Path
 
@@ -57,6 +58,8 @@ class SettingsJsonPatcherTest {
 
     @Test
     fun bridgeCommandQuotesPathWithSpace() {
+        // On a Windows host toAbsolutePath() turns "/Users/..." into "D:\Users\..."; the POSIX form only runs elsewhere.
+        assumeFalse("POSIX host only", CiGate.isWindows)
         assertEquals(
             "sh '/Users/John Doe/.claude/claude-stat/bridge/bridge.sh'",
             bridgeCommand(Path.of("/Users/John Doe/.claude/claude-stat/bridge/bridge.sh"), isWindows = false),
@@ -65,6 +68,7 @@ class SettingsJsonPatcherTest {
 
     @Test
     fun bridgeCommandEncodesSingleQuoteAndKeepsDollar() {
+        assumeFalse("POSIX host only", CiGate.isWindows)
         assertEquals("sh '/a'\\''b/\$x/bridge.sh'", bridgeCommand(Path.of("/a'b/\$x/bridge.sh"), isWindows = false))
     }
 

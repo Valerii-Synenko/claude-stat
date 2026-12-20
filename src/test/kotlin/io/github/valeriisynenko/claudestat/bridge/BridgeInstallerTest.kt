@@ -316,11 +316,16 @@ class BridgeInstallerTest {
         val inst = BridgeInstaller(paths, isWindows = true)
         inst.connect()
         val cmd = settings().getAsJsonObject("statusLine").get("command").asString
-        val p = ProcessBuilder(exe + cmd).start()
+        val p = ProcessBuilder(exe + cmd).redirectErrorStream(true).start()
         p.outputStream.use { it.write("""{"session_id":"win-1","x":1}""".toByteArray()) }
-        p.inputStream.readBytes()
-        assertTrue(p.waitFor(60, TimeUnit.SECONDS))
-        assertTrue(Files.exists(paths.sessionsDir.resolve("win-1.json")))
+        val output = String(p.inputStream.readBytes())
+        assertTrue("bridge did not finish in 60 s", p.waitFor(60, TimeUnit.SECONDS))
+        val dir = paths.sessionsDir
+        val listing = if (Files.isDirectory(dir)) Files.list(dir).use { s -> s.map { it.fileName.toString() }.toList() } else "missing"
+        assertTrue(
+            "no session file; command=$cmd; exit=${p.exitValue()}; output=$output; sessionsDir=$dir: $listing",
+            Files.exists(dir.resolve("win-1.json")),
+        )
     }
 
     @Test
