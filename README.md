@@ -37,6 +37,22 @@ Three indicators, each with its own bar; hide any of them by right-clicking the 
 - **5h** and **7d** — usage of the 5-hour and 7-day subscription limits.
 - Bars blend from green through yellow and orange to red; the points are configurable in Settings → Tools → Stat Claude.
 
+Click an indicator for details. The context popup shows the session, its tokens, model and cost, and lists the session's subagents:
+
+![Context window popup](docs/images/ctx.png)
+
+![Context window popup with subagents](docs/images/ctx_with_subagents.png)
+
+The limit popups show how much is used and when the limit resets:
+
+![5-hour limit popup](docs/images/5h.png)
+
+![7-day limit popup](docs/images/7d.png)
+
+Colour points and which indicators appear are set in Settings → Tools → Stat Claude:
+
+![Settings](docs/images/settings.png)
+
 ## How connecting works
 
 Claude Code can pipe session data to a `statusLine` command. On first start the plugin offers to connect:
