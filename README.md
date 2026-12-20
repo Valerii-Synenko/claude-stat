@@ -1,6 +1,8 @@
 # Stat Claude
 
 ![Build](https://github.com/Valerii-Synenko/claude-stat/workflows/Build/badge.svg)
+[![Version](https://img.shields.io/jetbrains/plugin/v/37544.svg)](https://plugins.jetbrains.com/plugin/37544-stat-claude)
+[![Downloads](https://img.shields.io/jetbrains/plugin/d/37544.svg)](https://plugins.jetbrains.com/plugin/37544-stat-claude)
 
 <!-- Plugin description -->
 See how much of your Claude Code budget is left — right in the IDE status bar.
