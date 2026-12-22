@@ -2,6 +2,7 @@ import org.jetbrains.changelog.Changelog
 import org.jetbrains.changelog.markdownToHTML
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
 
 plugins {
     id("org.jetbrains.kotlin.jvm")
@@ -73,6 +74,14 @@ intellijPlatform {
         ides {
             recommended()
         }
+    }
+}
+
+// Without this, Kotlin emits bridge overrides for every platform interface default method (e.g. the deprecated
+// StatusBarWidget.getPresentation(PlatformType)), which the Plugin Verifier reports as deprecated/experimental API usage.
+kotlin {
+    compilerOptions {
+        jvmDefault = JvmDefaultMode.NO_COMPATIBILITY
     }
 }
 
