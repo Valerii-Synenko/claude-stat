@@ -89,6 +89,8 @@ kotlin {
 changelog {
     groups.empty()
     repositoryUrl = providers.gradleProperty("pluginRepositoryUrl")
+    // Release tags are plain versions (0.2.0), as the Build workflow names them.
+    versionPrefix = ""
 }
 
 // Print assertion messages in the console, so a failure on a CI runner can be read from its log.

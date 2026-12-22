@@ -25,6 +25,6 @@
 - Subagents section in the Context Window details: each subagent of the session by name; click one to see its model, tokens, estimated cost, time, type, rights, tools used and status.
 - Indicator style option: show each indicator as a horizontal bar or as a small ring.
 
-[Unreleased]: https://github.com/Valerii-Synenko/claude-stat/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/Valerii-Synenko/claude-stat/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/Valerii-Synenko/claude-stat/commits/v0.1.0
+[Unreleased]: https://github.com/Valerii-Synenko/claude-stat/compare/0.2.0...HEAD
+[0.2.0]: https://github.com/Valerii-Synenko/claude-stat/compare/0.1.0...0.2.0
+[0.1.0]: https://github.com/Valerii-Synenko/claude-stat/commits/0.1.0
