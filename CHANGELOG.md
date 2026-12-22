@@ -6,6 +6,15 @@
 
 ### Added
 
+- A session running in a renamed Terminal tab (tab menu → Rename Session) is shown under the tab's name. Works with the new Terminal on macOS and Linux.
+
+### Fixed
+
+- The connection script is updated automatically when the plugin updates, so already connected users get new features without reconnecting.
+## [0.1.0] - 2026-12-20
+
+### Added
+
 - Status bar indicators for Claude Code: context window usage (ctx), 5-hour and 7-day usage limits — each with its own bar and each can be hidden separately.
 - Bar colour blends smoothly from green through yellow and orange to red; configurable colour points.
 - Table tooltips with the session name, tokens, model and time until reset.
