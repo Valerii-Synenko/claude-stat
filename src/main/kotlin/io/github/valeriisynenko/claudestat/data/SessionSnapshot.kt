@@ -22,6 +22,8 @@ data class SessionSnapshot(
     val costUsd: Double? = null,
     /** `transcript_path`: the session's JSONL transcript; its subagents live next to it. */
     val transcriptPath: String? = null,
+    /** `claude_stat_pid`, added by the bridge: the Claude process that ran the statusLine command. */
+    val pid: Long? = null,
 ) {
     /** `<transcript without .jsonl>/subagents`, or null when the path is missing or not a `.jsonl` file. */
     fun subagentsDir(): Path? {

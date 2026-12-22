@@ -115,4 +115,14 @@ class SnapshotParserTest {
     @Test
     fun subagentsDirNullForNonJsonl() =
         assertNull(parse("full.json")!!.copy(transcriptPath = "x.txt").subagentsDir())
+
+    @Test
+    fun bridgePidParsed() =
+        assertEquals(4242L, SnapshotParser.parse("""{"claude_stat_pid":4242,"session_id":"x"}""", now)!!.pid)
+
+    @Test
+    fun bridgePidMissingOrInvalidIsNull() {
+        assertNull(parse("full.json")!!.pid)
+        assertNull(SnapshotParser.parse("""{"claude_stat_pid":0,"session_id":"x"}""", now)!!.pid)
+    }
 }
