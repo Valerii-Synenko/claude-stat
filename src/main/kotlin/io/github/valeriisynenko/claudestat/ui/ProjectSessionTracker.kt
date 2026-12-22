@@ -30,6 +30,7 @@ import io.github.valeriisynenko.claudestat.logic.LimitsResolver
 import io.github.valeriisynenko.claudestat.logic.OTHER_SESSION_WINDOW
 import io.github.valeriisynenko.claudestat.logic.SessionSelector
 import io.github.valeriisynenko.claudestat.settings.ClaudeStatSettings
+import io.github.valeriisynenko.claudestat.terminal.TerminalTabTitles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +74,8 @@ class ProjectSessionTracker(private val project: Project, private val cs: Corout
     private val tick = MutableStateFlow(0L)
     /** True while the Terminal tool window has focus; captured on the EDT. */
     private val terminalFocused = MutableStateFlow(false)
+    /** User-set Terminal tab names by shell pid; polled on the EDT. */
+    private val tabTitles = MutableStateFlow<Map<Long, String>>(emptyMap())
 
     init {
         project.messageBus.connect(cs).subscribe(
@@ -103,13 +106,20 @@ class ProjectSessionTracker(private val project: Project, private val cs: Corout
                 tick.value++
             }
         }
-        cs.launch(Dispatchers.IO) {
-            combine(service<SessionStore>().snapshots, selectedFile, terminalFocused, tick) { snaps, file, terminal, _ ->
-                Triple(snaps, file, terminal)
+        // Renaming a tab fires no event we can subscribe to without the Terminal API, so poll the titles.
+        cs.launch(Dispatchers.EDT) {
+            while (true) {
+                tabTitles.value = TerminalTabTitles.read(project)
+                delay(TAB_TITLES_MS)
             }
-                .collectLatest { (snaps, file, terminal) ->
+        }
+        cs.launch(Dispatchers.IO) {
+            combine(service<SessionStore>().snapshots, selectedFile, terminalFocused, tabTitles, tick) { snaps, file, terminal, titles, _ ->
+                Recompute(snaps, file, terminal, titles)
+            }
+                .collectLatest { (snaps, file, terminal, titles) ->
                     try {
-                        recompute(snaps, file, terminal)
+                        recompute(withTabTitles(snaps, titles), file, terminal)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -136,6 +146,21 @@ class ProjectSessionTracker(private val project: Project, private val cs: Corout
             delay(SUBAGENT_SCAN_MS)
         }
     }.flowOn(Dispatchers.IO).distinctUntilChanged()
+
+    private data class Recompute(
+        val snapshots: Map<String, SessionSnapshot>,
+        val file: VirtualFile?,
+        val terminalFocused: Boolean,
+        val titles: Map<Long, String>,
+    )
+
+    /** A session running in a renamed Terminal tab takes the tab's name: Claude Code never learns of that rename. */
+    private fun withTabTitles(snapshots: Map<String, SessionSnapshot>, titles: Map<Long, String>): Map<String, SessionSnapshot> {
+        if (titles.isEmpty()) return snapshots
+        return snapshots.mapValues { (_, s) ->
+            s.pid?.let { TerminalTabTitles.titleFor(it, titles) }?.let { s.copy(sessionName = it) } ?: s
+        }
+    }
 
     private fun recompute(snapshots: Map<String, SessionSnapshot>, file: VirtualFile?, terminalFocused: Boolean) {
         val now = Instant.now()
@@ -201,6 +226,7 @@ class ProjectSessionTracker(private val project: Project, private val cs: Corout
         private const val TERMINAL_TOOL_WINDOW_ID = "Terminal"
         private const val TICK_MS = 60_000L
         private const val SUBAGENT_SCAN_MS = 2_000L
+        private const val TAB_TITLES_MS = 2_000L
         private val LOG = logger<ProjectSessionTracker>()
 
         fun getInstance(project: Project): ProjectSessionTracker = project.service()

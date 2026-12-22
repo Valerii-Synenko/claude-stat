@@ -26,7 +26,13 @@ class OnboardingActivity : ProjectActivity {
             return
         }
         when (status) {
-            BridgeStatus.CONNECTED -> return
+            BridgeStatus.CONNECTED -> {
+                try {
+                    withContext(Dispatchers.IO) { BridgeInstaller(ClaudePaths()).refreshScripts() }
+                } catch (e: Exception) {
+                    LOG.warn("Could not refresh the bridge script", e)
+                }
+            }
             BridgeStatus.NOT_CONNECTED -> {
                 if (settings.state.onboardingDismissed) return
                 if (!shown.compareAndSet(false, true)) return

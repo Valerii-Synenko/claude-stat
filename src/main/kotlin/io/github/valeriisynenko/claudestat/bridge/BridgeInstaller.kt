@@ -109,6 +109,15 @@ class BridgeInstaller(
         }
     }
 
+    /** While connected, rewrites the installed bridge script if this plugin version ships a different one. */
+    fun refreshScripts(): Unit = synchronized(LOCK) {
+        if (status() != BridgeStatus.CONNECTED) return
+        val name = if (isWindows) "bridge.ps1" else "bridge.sh"
+        val bundled = javaClass.getResourceAsStream("/bridge/$name")?.use { it.readBytes() } ?: return
+        val installed = try { Files.readAllBytes(script) } catch (_: java.io.IOException) { null }
+        if (installed == null || !installed.contentEquals(bundled)) installScripts()
+    }
+
     private fun installScripts() {
         val name = if (isWindows) "bridge.ps1" else "bridge.sh"
         val res = javaClass.getResourceAsStream("/bridge/$name")

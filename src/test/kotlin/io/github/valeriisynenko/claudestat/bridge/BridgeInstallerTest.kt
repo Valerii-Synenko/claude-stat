@@ -158,7 +158,24 @@ class BridgeInstallerTest {
         p.outputStream.use { it.write("""{"session_id":"e2e-1","x":1}""".toByteArray()) }
         p.inputStream.readBytes()
         assertTrue(p.waitFor(20, TimeUnit.SECONDS))
-        assertEquals("""{"session_id":"e2e-1","x":1}""", Files.readString(paths.sessionsDir.resolve("e2e-1.json")))
+        // `sh -c` execs the bridge, so its parent is the process that ran the command (Claude; here this JVM).
+        val pid = ProcessHandle.current().pid()
+        assertEquals("""{"claude_stat_pid":$pid,"session_id":"e2e-1","x":1}""", Files.readString(paths.sessionsDir.resolve("e2e-1.json")))
+    }
+
+    @Test
+    fun refreshScriptsRewritesOutdatedScriptWhileConnected() {
+        installer.connect()
+        Files.writeString(paths.bridgeScript, "#!/bin/sh\n# old\n")
+        installer.refreshScripts()
+        val bundled = javaClass.getResourceAsStream("/bridge/bridge.sh")!!.use { it.readBytes() }
+        assertTrue(bundled.contentEquals(Files.readAllBytes(paths.bridgeScript)))
+    }
+
+    @Test
+    fun refreshScriptsDoesNothingWhenNotConnected() {
+        installer.refreshScripts()
+        assertFalse(Files.exists(paths.bridgeScript))
     }
 
     @Test

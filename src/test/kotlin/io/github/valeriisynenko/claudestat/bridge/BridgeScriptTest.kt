@@ -57,12 +57,22 @@ class BridgeScriptTest {
 
     private val payload = """{"session_id":"abc-1","session_name":"Привет мир","x":1}"""
 
+    /** The saved snapshot: [payload] with the pid of the bridge's parent (this JVM) prepended. */
+    private val saved get() = """{"claude_stat_pid":${ProcessHandle.current().pid()},""" + payload.removePrefix("{")
+
     @Test
     fun writesSessionFileWithStdin() {
         val r = run(payload)
         assertEquals(0, r.exit)
-        assertEquals(payload, Files.readString(data.resolve("sessions/abc-1.json")))
+        assertEquals(saved, Files.readString(data.resolve("sessions/abc-1.json")))
         assertFalse(Files.exists(data.resolve("sessions/abc-1.json.tmp")))
+    }
+
+    @Test
+    fun inputNotStartingWithBraceIsSavedUnchanged() {
+        val spaced = " $payload"
+        run(spaced)
+        assertEquals(spaced, Files.readString(data.resolve("sessions/abc-1.json")))
     }
 
     @Test
@@ -145,7 +155,7 @@ class BridgeScriptTest {
         assertEquals(0, r.exit)
         assertEquals(0, r.out.size)
         assertTrue((System.nanoTime() - t0) / 1_000_000 < 5_000)
-        assertEquals(payload, Files.readString(data.resolve("sessions/abc-1.json")))
+        assertEquals(saved, Files.readString(data.resolve("sessions/abc-1.json")))
     }
 
     @Test

@@ -51,6 +51,7 @@ object SnapshotParser {
             costUsd = o.obj("cost")?.get("total_cost_usd")?.prim()?.takeIf { it.isNumber }?.asDouble
                 ?.takeIf { it.isFinite() && it >= 0 },
             transcriptPath = o.str("transcript_path"),
+            pid = o.long("claude_stat_pid")?.takeIf { it > 0 },
         )
     }
 
