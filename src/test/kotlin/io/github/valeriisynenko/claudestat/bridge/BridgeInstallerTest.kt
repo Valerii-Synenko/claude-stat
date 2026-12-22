@@ -158,9 +158,12 @@ class BridgeInstallerTest {
         p.outputStream.use { it.write("""{"session_id":"e2e-1","x":1}""".toByteArray()) }
         p.inputStream.readBytes()
         assertTrue(p.waitFor(20, TimeUnit.SECONDS))
-        // `sh -c` execs the bridge, so its parent is the process that ran the command (Claude; here this JVM).
-        val pid = ProcessHandle.current().pid()
-        assertEquals("""{"claude_stat_pid":$pid,"session_id":"e2e-1","x":1}""", Files.readString(paths.sessionsDir.resolve("e2e-1.json")))
+        // The bridge's parent is the process that ran the command (Claude; here this JVM) when `sh -c` execs it
+        // (bash), or the `sh` itself when it forks (dash); the IDE walks up the ancestors either way.
+        val saved = Files.readString(paths.sessionsDir.resolve("e2e-1.json"))
+        val pid = Regex("""^\{"claude_stat_pid":(\d+),""").find(saved)?.groupValues?.get(1)?.toLong()
+        assertTrue("pid $pid", pid == ProcessHandle.current().pid() || pid == p.pid())
+        assertEquals("""{"claude_stat_pid":$pid,"session_id":"e2e-1","x":1}""", saved)
     }
 
     @Test
